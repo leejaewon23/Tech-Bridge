@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from typing import List, Optional
-
+from sqlalchemy import update
 from app.database import get_db
 from app.models.post import Post
 from app.schemas.post import PostCreate, PostUpdate, PostResponse
@@ -83,3 +83,19 @@ async def delete_post(post_id: int, db: AsyncSession = Depends(get_db)):
     await db.delete(post)
     await db.commit()
     return {"message": "게시글이 성공적으로 삭제되었습니다."}
+
+# 6. 조회수 증가 기능
+@router.patch("/{post_id}/views")
+async def increase_views(post_id: int, db: AsyncSession = Depends(get_db)):
+    # 조회수 1 증가 쿼리
+    query = update(Post).where(Post.id == post_id).values(views=Post.views + 1)
+    await db.execute(query)
+    await db.commit()
+    return {"message": "조회수 증가 완료"}
+
+# 7. 인기글 조회 (조회수 기준 상위 10개)
+@router.get("/popular")
+async def get_popular_posts(db: AsyncSession = Depends(get_db)):
+    query = select(Post).order_by(Post.views.desc()).limit(10)
+    result = await db.execute(query)
+    return result.scalars().all()

@@ -5,6 +5,8 @@ from jose import JWTError
 
 from app.database import get_db
 from app.models.user import User
+from app.models.post import Post
+from app.models.interaction import PostLike
 from app.schemas.user import (
     UserCreate, UserLogin, UserResponse, TokenResponse,
     FindIdRequest, FindPasswordRequest, ResetPasswordRequest,
@@ -190,3 +192,28 @@ async def promote_to_admin(email: str, admin_secret: str, db: AsyncSession = Dep
     user.role = "admin"
     await db.commit()
     return {"message": f"{email} 계정이 관리자로 승격되었습니다."}
+
+# 1. 프로필 조회
+@router.get("/profile/{user_id}")
+async def get_profile(user_id: int, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="유저를 찾을 수 없습니다.")
+    return user
+
+# 2. 활동 내역 조회 (내가 쓴 글 목록)
+@router.get("/activity/{user_id}")
+async def get_user_activity(user_id: int, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(Post).where(Post.author_id == user_id))
+    posts = result.scalars().all()
+    return posts
+
+# 3. 추천 목록 조회 (내가 추천한 글들)
+@router.get("/likes/{user_id}")
+async def get_user_likes(user_id: int, db: AsyncSession = Depends(get_db)):
+    # PostLike와 Post를 Join하여 글 정보를 함께 가져옴
+    query = select(Post).join(PostLike).where(PostLike.user_id == user_id)
+    result = await db.execute(query)
+    liked_posts = result.scalars().all()
+    return liked_posts
