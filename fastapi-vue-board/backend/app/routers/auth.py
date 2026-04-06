@@ -235,6 +235,3 @@ async def get_likes(
         .order_by(PostRecommend.created_at.desc())
     )
     return result.scalars().all()
-
-
-
