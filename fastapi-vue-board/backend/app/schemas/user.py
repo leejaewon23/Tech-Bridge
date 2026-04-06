@@ -17,6 +17,8 @@ class UserResponse(BaseModel):
     username: str
     role: str
     is_active: bool
+    bio: Optional[str] = None
+    profile_image: Optional[str] = None
     created_at: datetime
 
     class Config:
@@ -39,6 +41,11 @@ class ResetPasswordRequest(BaseModel):
 
 class UpdateProfileRequest(BaseModel):
     username: Optional[str] = None
+    bio: Optional[str] = None
+
+class ChangePasswordRequest(BaseModel):
+    current_password: str
+    new_password: str
 
 class DeleteAccountRequest(BaseModel):
     password: str

@@ -8,7 +8,7 @@ from app.models.user import User
 from app.schemas.user import (
     UserCreate, UserLogin, UserResponse, TokenResponse,
     FindIdRequest, FindPasswordRequest, ResetPasswordRequest,
-    UpdateProfileRequest, DeleteAccountRequest
+    UpdateProfileRequest, ChangePasswordRequest, DeleteAccountRequest
 )
 from app.core.security import (
     hash_password, verify_password,
@@ -125,26 +125,43 @@ async def update_profile(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
-    if data.username:
+    if data.username is not None:
         current_user.username = data.username
+    if data.bio is not None:
+        current_user.bio = data.bio
     await db.commit()
     await db.refresh(current_user)
     return current_user
 
 # ── 10. 프로필 이미지 업로드
-@router.post("/profile/image")
+@router.post("/profile/image", response_model=UserResponse)
 async def upload_profile_image(
     file: UploadFile = File(...),
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db)
 ):
     os.makedirs("uploads/profile", exist_ok=True)
-    file_path = f"uploads/profile/{current_user.id}_{file.filename}"
+    ext = os.path.splitext(file.filename)[1]
+    file_path = f"uploads/profile/{current_user.id}{ext}"
     with open(file_path, "wb") as buffer:
         shutil.copyfileobj(file.file, buffer)
     current_user.profile_image = file_path
     await db.commit()
-    return {"message": "프로필 이미지가 업로드되었습니다", "path": file_path}
+    await db.refresh(current_user)
+    return current_user
+
+# ── 10-1. 비밀번호 변경 (로그인 상태)
+@router.patch("/change-password")
+async def change_password(
+    data: ChangePasswordRequest,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    if not verify_password(data.current_password, current_user.password):
+        raise HTTPException(status_code=401, detail="현재 비밀번호가 틀렸습니다")
+    current_user.password = hash_password(data.new_password)
+    await db.commit()
+    return {"message": "비밀번호가 변경되었습니다"}
 
 # ── 11. 회원 탈퇴
 @router.delete("/me")

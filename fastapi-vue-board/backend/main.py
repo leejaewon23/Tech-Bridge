@@ -1,12 +1,14 @@
 from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from app.database import init_db
 from app.routers import auth, post, comment, interaction, job, contest
 import app.models.user
 import app.models.post
 import app.models.comment
 import app.models.interaction
+import os
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -22,6 +24,10 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+# 업로드된 정적 파일 서빙
+os.makedirs("uploads", exist_ok=True)
+app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")
 
 app.include_router(auth.router)
 app.include_router(post.router)
