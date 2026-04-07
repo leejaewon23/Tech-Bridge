@@ -38,14 +38,14 @@ async def get_posts(
     result = await db.execute(query)
     return result.scalars().all()
 
-@router.get("/popular", response_model=list[PostResponse])
-async def get_popular_posts(db: AsyncSession = Depends(get_db)):
+@router.get("/view_count", response_model=list[PostResponse])
+async def get_view_posts(db: AsyncSession = Depends(get_db)):
     # 조회수(view_count)를 기준으로 내림차순(desc) 정렬하여 10개만 가져옵니다.
     query = select(Post).order_by(desc(Post.view_count)).limit(10)
     result = await db.execute(query)
-    popular_posts = result.scalars().all()
+    view_posts = result.scalars().all()
     
-    return popular_posts
+    return view_posts
 
 
 
