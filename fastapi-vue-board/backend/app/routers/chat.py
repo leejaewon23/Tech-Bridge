@@ -15,7 +15,8 @@ from app.core.security import decode_token
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
-# ── 현재 유저 가져오기 (auth.py와 동일한 방식)
+
+# ── 현재 유저 가져오기 (토큰은 쿼리 파라미터로 전달)
 async def get_current_user(token: str, db: AsyncSession = Depends(get_db)):
     try:
         payload = decode_token(token)
@@ -28,10 +29,10 @@ async def get_current_user(token: str, db: AsyncSession = Depends(get_db)):
         raise HTTPException(status_code=404, detail="유저를 찾을 수 없습니다")
     return user
 
-# ── WebSocket 연결 관리
+
+# ── WebSocket 연결 관리 (채팅방 기준)
 class ConnectionManager:
     def __init__(self):
-        # { room_id: [WebSocket, ...] }
         self.active: dict[int, list[WebSocket]] = {}
 
     def add(self, room_id: int, ws: WebSocket):
@@ -45,6 +46,7 @@ class ConnectionManager:
         for ws in self.active.get(room_id, []):
             await ws.send_text(message)
 
+
 manager = ConnectionManager()
 
 
@@ -53,16 +55,14 @@ manager = ConnectionManager()
 async def create_room(
     data: ChatRoomCreate,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     room = ChatRoom(name=data.name, type=data.type, created_by=current_user.id)
     db.add(room)
-    await db.flush()  # room.id 확보
+    await db.flush()
 
-    # 방장 자동 추가
     db.add(ChatMember(room_id=room.id, user_id=current_user.id))
 
-    # 초대 멤버 추가 (존재하는 유저인지 확인)
     for uid in data.member_ids:
         if uid <= 0 or uid == current_user.id:
             continue
@@ -80,7 +80,7 @@ async def create_room(
 @router.get("/rooms", response_model=List[ChatRoomResponse])
 async def get_rooms(
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     result = await db.execute(
         select(ChatRoom)
@@ -96,7 +96,7 @@ async def get_rooms(
 async def get_room(
     room_id: int,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     await _check_member(room_id, current_user.id, db)
     result = await db.execute(select(ChatRoom).where(ChatRoom.id == room_id))
@@ -111,7 +111,7 @@ async def get_room(
 async def leave_room(
     room_id: int,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     member = await _get_member(room_id, current_user.id, db)
     await db.delete(member)
@@ -124,7 +124,7 @@ async def leave_room(
 async def get_members(
     room_id: int,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     await _check_member(room_id, current_user.id, db)
     result = await db.execute(
@@ -140,7 +140,7 @@ async def get_messages(
     skip: int = 0,
     limit: int = 50,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     await _check_member(room_id, current_user.id, db)
     result = await db.execute(
@@ -157,7 +157,7 @@ async def get_messages(
 async def mark_as_read(
     room_id: int,
     current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db)
+    db: AsyncSession = Depends(get_db),
 ):
     await _check_member(room_id, current_user.id, db)
     result = await db.execute(
@@ -165,7 +165,7 @@ async def mark_as_read(
             and_(
                 ChatMessage.room_id == room_id,
                 ChatMessage.sender_id != current_user.id,
-                ChatMessage.is_read == False
+                ChatMessage.is_read == False,
             )
         )
     )
@@ -181,12 +181,10 @@ async def mark_as_read(
 async def websocket_endpoint(
     room_id: int,
     websocket: WebSocket,
-    token: str
+    token: str,
 ):
-    # accept()를 가장 먼저 호출해야 close()가 정상 동작함 (1006 방지)
     await websocket.accept()
 
-    # 토큰 인증
     try:
         payload = decode_token(token)
         user_id = int(payload.get("sub"))
@@ -194,32 +192,73 @@ async def websocket_endpoint(
         await websocket.close(code=1008)
         return
 
-    # 멤버 확인
     async with AsyncSessionLocal() as db:
-        member = await db.execute(
+        member_check = await db.execute(
             select(ChatMember).where(
                 and_(ChatMember.room_id == room_id, ChatMember.user_id == user_id)
             )
         )
-        if not member.scalar_one_or_none():
+        if not member_check.scalar_one_or_none():
             await websocket.close(code=1008)
             return
+
+        # 발신자 username 조회 (알림 메시지용)
+        sender_result = await db.execute(select(User).where(User.id == user_id))
+        sender = sender_result.scalar_one_or_none()
+        sender_username = sender.username if sender else str(user_id)
 
     manager.add(room_id, websocket)
     try:
         while True:
             text = await websocket.receive_text()
 
-            # 메시지마다 새 세션으로 DB 저장
             async with AsyncSessionLocal() as db:
                 msg = ChatMessage(room_id=room_id, sender_id=user_id, content=text)
                 db.add(msg)
                 await db.commit()
 
-            # 같은 방의 모든 연결에 브로드캐스트
+                # 같은 방 멤버들에게 알림 전송 (발신자 제외)
+                members_result = await db.execute(
+                    select(ChatMember).where(ChatMember.room_id == room_id)
+                )
+                room_members = members_result.scalars().all()
+
+            # 알림은 DB 세션 종료 후 별도 처리
+            await _send_chat_notifications(
+                room_id=room_id,
+                sender_id=user_id,
+                sender_username=sender_username,
+                members=room_members,
+            )
+
             await manager.broadcast(room_id, f"{user_id}: {text}")
     except WebSocketDisconnect:
         manager.disconnect(room_id, websocket)
+
+
+async def _send_chat_notifications(
+    room_id: int,
+    sender_id: int,
+    sender_username: str,
+    members: list,
+):
+    """채팅 메시지 수신 알림 - 발신자 제외 모든 멤버에게 전송"""
+    # notification_manager를 지연 import하여 순환 참조 방지
+    from app.routers.notification import notification_manager, create_notification
+
+    for member in members:
+        if member.user_id == sender_id:
+            continue
+        async with AsyncSessionLocal() as db:
+            await create_notification(
+                db=db,
+                recipient_id=member.user_id,
+                actor_name=sender_username,
+                notification_type="chat",
+                message=f"{sender_username}님에게 연락이 왔습니다.",
+                related_type="chat_room",
+                related_id=room_id,
+            )
 
 
 # ── 내부 헬퍼
@@ -233,6 +272,7 @@ async def _get_member(room_id: int, user_id: int, db: AsyncSession) -> ChatMembe
     if not member:
         raise HTTPException(status_code=403, detail="해당 채팅방의 멤버가 아닙니다")
     return member
+
 
 async def _check_member(room_id: int, user_id: int, db: AsyncSession):
     await _get_member(room_id, user_id, db)

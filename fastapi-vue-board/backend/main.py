@@ -2,18 +2,19 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import init_db
-from app.routers import auth, post, comment, interaction, job, contest, community, chat, report, admin
+from app.routers import auth, post, comment, interaction, job, contest, community, chat, report, admin, notification
 import app.models.user
 import app.models.post
 import app.models.comment
 import app.models.interaction
 import app.models.community
-import app.models.community_like  # 두 파일 모두 import
+import app.models.community_like
 import app.models.chat
 import app.models.job
 import app.models.contest
 import app.models.scrap
 import app.models.report
+import app.models.notification
 
 
 @asynccontextmanager
@@ -41,6 +42,7 @@ app.include_router(community.router)
 app.include_router(chat.router)
 app.include_router(report.router)
 app.include_router(admin.router)
+app.include_router(notification.router)
 
 @app.get("/")
 def health_check():
