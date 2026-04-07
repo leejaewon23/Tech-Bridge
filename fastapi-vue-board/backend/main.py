@@ -7,6 +7,8 @@ import app.models.user
 import app.models.post
 import app.models.comment
 import app.models.interaction
+import app.models.community
+import app.models.community_like  # 두 파일 모두 import
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

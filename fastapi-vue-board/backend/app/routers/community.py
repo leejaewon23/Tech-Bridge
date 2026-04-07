@@ -1,75 +1,153 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.future import select
+from sqlalchemy import func, desc
 from typing import List, Optional
-from pydantic import BaseModel
 from app.database import get_db
-from app.models.post import Post  # 기존 post 모델 임포트
-# 스키마가 필요하다면 기존에 정의된 것을 사용하거나 
-# 간단하게 기본 모델을 반환하도록 설정합니다.
+from app.models.community import Community, CommunityComment, CommunityParticipant
+from app.models.community_like import CommunityLike, CommunityCommentLike
+from app.schemas.community import (
+    CommunityCreate, CommunityRead,
+    CommunityCommentCreate, CommunityCommentRead
+)
 
 router = APIRouter(prefix="/community", tags=["Community"])
 
-# 익명 게시글 작성을 위한 스키마
-class AnonymousPostCreate(BaseModel):
-    title: str
-    content: str
-    job_category: Optional[str] = "익명"
 
-@router.get("/categories")
-async def get_categories(db: AsyncSession = Depends(get_db)):
-    # job_category 컬럼에서 중복을 제거(distinct)하고 가져옵니다.
-    query = select(Post.job_category).distinct().where(Post.job_category != None)
+# 1. 카테고리 조회
+@router.get("/", response_model=List[CommunityRead])
+async def get_communities(category: Optional[str] = None, db: AsyncSession = Depends(get_db)):
+    query = select(Community)
+    if category:
+        query = query.where(Community.category == category)
     result = await db.execute(query)
-    categories = result.scalars().all()
-    return {"categories": categories}
+    return result.scalars().all()
 
-@router.get("/posts")
-async def get_posts_by_category(category: str, db: AsyncSession = Depends(get_db)):
-    # 사용자가 전달한 category 문자열과 job_category가 일치하는 것만 조회
-    query = select(Post).where(Post.job_category == category).order_by(Post.created_at.desc())
+
+# 2. 인기 게시판 (댓글 수 기준)
+@router.get("/popular", response_model=List[CommunityRead])
+async def get_popular_communities(limit: int = 10, db: AsyncSession = Depends(get_db)):
+    query = (
+        select(Community)
+        .join(CommunityComment, CommunityComment.community_id == Community.id, isouter=True)
+        .group_by(Community.id)
+        .order_by(desc(func.count(CommunityComment.id)))
+        .limit(limit)
+    )
     result = await db.execute(query)
-    posts = result.scalars().all()
-    
-    if not posts:
-        return [] # 해당 카테고리에 글이 없으면 빈 리스트 반환
-    return posts
+    return result.scalars().all()
 
-@router.get("/popular")
-async def get_popular_posts(db: AsyncSession = Depends(get_db)):
-    # 조회수(views) 내림차순으로 정렬하여 상위 10개 추출
-    query = select(Post).order_by(Post.views.desc()).limit(10)
+
+# 3. 직무별 게시판 조회
+@router.get("/job/{job_category}", response_model=List[CommunityRead])
+async def get_communities_by_job(job_category: str, db: AsyncSession = Depends(get_db)):
+    query = (
+        select(Community)
+        .where(Community.category == job_category)
+        .order_by(Community.created_at.desc())
+    )
     result = await db.execute(query)
-    popular_posts = result.scalars().all()
-    return popular_posts
+    return result.scalars().all()
 
 
-@router.post("/anonymous")
-async def create_anonymous_post(req: AnonymousPostCreate, db: AsyncSession = Depends(get_db)):
-    # author_id를 None(NULL)으로 설정하여 누가 썼는지 알 수 없게 저장
-    new_post = Post(
+# 4. 익명 게시글 작성
+@router.post("/anonymous", response_model=CommunityRead)
+async def create_anonymous_community(req: CommunityCreate, db: AsyncSession = Depends(get_db)):
+    new_community = Community(
         title=req.title,
         content=req.content,
-        job_category=req.job_category,
-        author_id=None  # 익명 처리를 위해 작성자 ID를 비움
+        category=req.category,
+        is_anonymous=True,
+        owner_id=None
     )
-    db.add(new_post)
+    db.add(new_community)
     await db.commit()
-    return {"message": "익명 게시글이 성공적으로 등록되었습니다."}
+    await db.refresh(new_community)
+    return new_community
 
-@router.get("/search")
-async def search_posts(q: str, db: AsyncSession = Depends(get_db)):
-    if not q or len(q) < 2:
-        raise HTTPException(status_code=400, detail="검색어는 최소 2글자 이상이어야 합니다.")
 
-    # 제목(title) 또는 내용(content)에 검색어가 포함된 게시글 조회
-    # ilike를 사용하면 대소문자를 구분하지 않고 검색합니다.
-    query = select(Post).where(
-        (Post.title.ilike(f"%{q}%")) | 
-        (Post.content.ilike(f"%{q}%"))
-    ).order_by(Post.created_at.desc())
-
+# 5. 커뮤니티 게시글 좋아요 토글
+@router.post("/{community_id}/like")
+async def toggle_community_like(community_id: int, user_id: int, db: AsyncSession = Depends(get_db)):
+    query = select(CommunityLike).where(
+        CommunityLike.community_id == community_id,
+        CommunityLike.user_id == user_id
+    )
     result = await db.execute(query)
-    search_results = result.scalars().all()
-    
-    return search_results
+    existing = result.scalars().first()
+
+    if existing:
+        await db.delete(existing)
+        await db.commit()
+        return {"message": "좋아요가 취소되었습니다.", "is_liked": False}
+    else:
+        db.add(CommunityLike(community_id=community_id, user_id=user_id))
+        await db.commit()
+        return {"message": "좋아요를 눌렀습니다.", "is_liked": True}
+
+
+# 6. 댓글 + 대댓글 작성 (parent_id 없으면 댓글, 있으면 대댓글)
+@router.post("/{community_id}/comments", response_model=CommunityCommentRead)
+async def create_comment(
+    community_id: int,
+    req: CommunityCommentCreate,
+    user_id: int = 1,
+    db: AsyncSession = Depends(get_db)
+):
+    # 게시글 존재 확인
+    community = await db.get(Community, community_id)
+    if not community:
+        raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
+
+    # 대댓글인 경우 부모 댓글 존재 확인
+    if req.parent_id:
+        parent = await db.get(CommunityComment, req.parent_id)
+        if not parent:
+            raise HTTPException(status_code=404, detail="부모 댓글을 찾을 수 없습니다.")
+
+    new_comment = CommunityComment(
+        community_id=community_id,
+        user_id=None if req.is_anonymous else user_id,
+        content=req.content,
+        is_anonymous=req.is_anonymous,
+        parent_id=req.parent_id
+    )
+    db.add(new_comment)
+    await db.commit()
+    await db.refresh(new_comment)
+    return new_comment
+
+
+# 7. 댓글 목록 조회
+@router.get("/{community_id}/comments", response_model=List[CommunityCommentRead])
+async def get_comments(community_id: int, db: AsyncSession = Depends(get_db)):
+    query = (
+        select(CommunityComment)
+        .where(
+            CommunityComment.community_id == community_id,
+            CommunityComment.parent_id == None  # 최상위 댓글만
+        )
+        .order_by(CommunityComment.created_at.asc())
+    )
+    result = await db.execute(query)
+    return result.scalars().all()
+
+
+# 8. 댓글 좋아요 토글
+@router.post("/comments/{comment_id}/like")
+async def toggle_comment_like(comment_id: int, user_id: int, db: AsyncSession = Depends(get_db)):
+    query = select(CommunityCommentLike).where(
+        CommunityCommentLike.comment_id == comment_id,
+        CommunityCommentLike.user_id == user_id
+    )
+    result = await db.execute(query)
+    existing = result.scalars().first()
+
+    if existing:
+        await db.delete(existing)
+        await db.commit()
+        return {"message": "댓글 좋아요가 취소되었습니다.", "is_liked": False}
+    else:
+        db.add(CommunityCommentLike(comment_id=comment_id, user_id=user_id))
+        await db.commit()
+        return {"message": "댓글 좋아요를 눌렀습니다.", "is_liked": True}
