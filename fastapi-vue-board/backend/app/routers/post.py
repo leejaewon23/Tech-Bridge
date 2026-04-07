@@ -7,6 +7,7 @@ from typing import List, Optional
 from app.database import get_db
 from app.models.post import Post
 from app.schemas.post import PostCreate, PostUpdate, PostResponse
+from app.models.interaction import PostLike
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
@@ -38,14 +39,28 @@ async def get_posts(
     result = await db.execute(query)
     return result.scalars().all()
 
-@router.get("/popular", response_model=list[PostResponse])
-async def get_popular_posts(db: AsyncSession = Depends(get_db)):
+@router.get("/view_count", response_model=list[PostResponse])
+async def get_view_posts(db: AsyncSession = Depends(get_db)):
     # 조회수(view_count)를 기준으로 내림차순(desc) 정렬하여 10개만 가져옵니다.
     query = select(Post).order_by(desc(Post.view_count)).limit(10)
     result = await db.execute(query)
-    popular_posts = result.scalars().all()
+    view_posts = result.scalars().all()
     
-    return popular_posts
+    return view_posts
+
+@router.get("/like_count", response_model=list[PostResponse])
+async def get_like_posts(db: AsyncSession = Depends(get_db)):
+    query = (
+        select(Post, func.count(PostLike.post_id).label("like_count"))
+        .outerjoin(PostLike, Post.id == PostLike.post_id)
+        .group_by(Post.id)
+        .order_by(desc("like_count"))
+        .limit(10)
+    )
+    result = await db.execute(query)
+    like_posts = [row[0] for row in result.all()]
+    return like_posts
+
 
 
 
