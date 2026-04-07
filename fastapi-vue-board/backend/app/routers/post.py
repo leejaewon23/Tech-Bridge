@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
+from sqlalchemy import desc
 from typing import List, Optional
 
 from app.database import get_db
@@ -32,13 +33,28 @@ async def get_posts(
     result = await db.execute(query)
     return result.scalars().all()
 
-# 2. 상세 조회
+@router.get("/view_count", response_model=list[PostResponse])
+async def get_view_posts(db: AsyncSession = Depends(get_db)):
+    # 조회수(view_count)를 기준으로 내림차순(desc) 정렬하여 10개만 가져옵니다.
+    query = select(Post).order_by(desc(Post.view_count)).limit(10)
+    result = await db.execute(query)
+    view_posts = result.scalars().all()
+    
+    return view_posts
+
+
+
+# 2. 상세 조회 (GET)
 @router.get("/{post_id}", response_model=PostResponse)
 async def get_post(post_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(Post).where(Post.id == post_id))
     post = result.scalar()
+
     if not post:
         raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
+    post.view_count += 1
+    await db.commit()
+    await db.refresh(post)
     return post
 
 # 3. 게시글 작성 (로그인 필요)

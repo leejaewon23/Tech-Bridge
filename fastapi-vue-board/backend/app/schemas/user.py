@@ -1,6 +1,6 @@
 from pydantic import BaseModel, EmailStr
 from datetime import datetime
-from typing import Optional
+from typing import Optional, List
 
 class UserCreate(BaseModel):
     email: EmailStr
@@ -22,6 +22,40 @@ class UserResponse(BaseModel):
     class Config:
         from_attributes = True
 
+class UserProfileResponse(BaseModel):
+    id: int
+    email: str
+    username: str
+    role: str
+    is_active: bool
+    profile_image: Optional[str]
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class PostSummaryResponse(BaseModel):
+    id: int
+    title: str
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class CommentSummaryResponse(BaseModel):
+    id: int
+    content: str
+    post_id: int
+    created_at: datetime
+
+    class Config:
+        from_attributes = True
+
+class ActivityResponse(BaseModel):
+    posts: List[PostSummaryResponse]
+    comments: List[CommentSummaryResponse]
+
 class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
@@ -42,3 +76,5 @@ class UpdateProfileRequest(BaseModel):
 
 class DeleteAccountRequest(BaseModel):
     password: str
+
+
