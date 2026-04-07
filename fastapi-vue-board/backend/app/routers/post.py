@@ -3,7 +3,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from sqlalchemy import desc
 from typing import List, Optional
-
+from sqlalchemy import update
 from app.database import get_db
 from app.models.post import Post
 from app.models.user import User
@@ -110,4 +110,5 @@ async def delete_post(
 
     await db.delete(post)
     await db.commit()
-    return {"message": "게시글이 삭제되었습니다."}
+    return {"message": "게시글이 성공적으로 삭제되었습니다."}
+

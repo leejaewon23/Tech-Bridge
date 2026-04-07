@@ -5,6 +5,8 @@ from jose import JWTError
 
 from app.database import get_db
 from app.models.user import User
+from app.models.post import Post
+from app.models.interaction import PostLike
 from app.schemas.user import (
     UserCreate, UserLogin, UserResponse, TokenResponse,
     FindIdRequest, FindPasswordRequest, ResetPasswordRequest,
@@ -195,10 +197,15 @@ async def promote_to_admin(email: str, admin_secret: str, db: AsyncSession = Dep
     await db.commit()
     return {"message": f"{email} 계정이 관리자로 승격되었습니다."}
 
-# ── 14. 프로필 조회
-@router.get("/profile", response_model=UserProfileResponse)
-async def get_profile(current_user: User = Depends(get_current_user)):
-    return current_user
+# 14. 프로필 조회
+@router.get("/profile/{user_id}")
+async def get_profile(user_id: int, db: AsyncSession = Depends(get_db)):
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user:
+        raise HTTPException(status_code=404, detail="유저를 찾을 수 없습니다.")
+    return user
+
 
 # ── 15. 활동 내역 조회
 @router.get("/activity", response_model=ActivityResponse)
