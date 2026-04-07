@@ -2,11 +2,12 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.database import init_db
-from app.routers import auth, post, comment, interaction, job, contest,report, admin
+from app.routers import auth, post, comment, interaction, job, contest, chat, report, admin
 import app.models.user
 import app.models.post
 import app.models.comment
 import app.models.interaction
+import app.models.chat
 import app.models.job
 import app.models.contest
 import app.models.scrap
@@ -34,6 +35,7 @@ app.include_router(comment.router)
 app.include_router(interaction.router)
 app.include_router(job.router)
 app.include_router(contest.router)
+app.include_router(chat.router)
 app.include_router(report.router)
 app.include_router(admin.router)
 
