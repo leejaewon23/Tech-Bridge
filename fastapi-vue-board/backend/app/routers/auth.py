@@ -10,12 +10,16 @@ from app.models.interaction import PostLike
 from app.schemas.user import (
     UserCreate, UserLogin, UserResponse, TokenResponse,
     FindIdRequest, FindPasswordRequest, ResetPasswordRequest,
-    UpdateProfileRequest, DeleteAccountRequest
+    UpdateProfileRequest, DeleteAccountRequest,
+    UserProfileResponse, PostSummaryResponse, CommentSummaryResponse, ActivityResponse
 )
+from app.models.post import Post
+from app.models.comment import Comment
 from app.core.security import (
     hash_password, verify_password,
     create_access_token, create_refresh_token, decode_token
 )
+from app.core.config import settings
 import os
 import shutil
 
@@ -164,7 +168,7 @@ async def delete_account(
 # ── 12. 관리자 회원가입
 @router.post("/signup/admin", response_model=UserResponse, status_code=201)
 async def signup_admin(data: UserCreate, admin_secret: str, db: AsyncSession = Depends(get_db)):
-    if admin_secret != os.getenv("ADMIN_SECRET", "admin_secret_change_me"):
+    if admin_secret != settings.ADMIN_SECRET:
         raise HTTPException(status_code=403, detail="관리자 코드가 틀렸습니다.")
     result = await db.execute(select(User).where(User.email == data.email))
     if result.scalar_one_or_none():
@@ -183,7 +187,7 @@ async def signup_admin(data: UserCreate, admin_secret: str, db: AsyncSession = D
 # ── 13. 관리자 승격
 @router.patch("/promote/admin")
 async def promote_to_admin(email: str, admin_secret: str, db: AsyncSession = Depends(get_db)):
-    if admin_secret != os.getenv("ADMIN_SECRET", "admin_secret_change_me"):
+    if admin_secret != settings.ADMIN_SECRET:
         raise HTTPException(status_code=403, detail="관리자 코드가 틀렸습니다.")
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()
@@ -193,7 +197,7 @@ async def promote_to_admin(email: str, admin_secret: str, db: AsyncSession = Dep
     await db.commit()
     return {"message": f"{email} 계정이 관리자로 승격되었습니다."}
 
-# 1. 프로필 조회
+# 14. 프로필 조회
 @router.get("/profile/{user_id}")
 async def get_profile(user_id: int, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.id == user_id))
@@ -201,3 +205,40 @@ async def get_profile(user_id: int, db: AsyncSession = Depends(get_db)):
     if not user:
         raise HTTPException(status_code=404, detail="유저를 찾을 수 없습니다.")
     return user
+
+
+# ── 15. 활동 내역 조회
+@router.get("/activity", response_model=ActivityResponse)
+async def get_activity(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    posts_result = await db.execute(
+        select(Post)
+        .where(Post.author_id == current_user.id)
+        .order_by(Post.created_at.desc())
+    )
+    posts = posts_result.scalars().all()
+
+    comments_result = await db.execute(
+        select(Comment)
+        .where(Comment.user_id == current_user.id)
+        .order_by(Comment.created_at.desc())
+    )
+    comments = comments_result.scalars().all()
+
+    return {"posts": posts, "comments": comments}
+
+# ── 16. 추천 목록 조회
+@router.get("/likes", response_model=list[PostSummaryResponse])
+async def get_likes(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db)
+):
+    result = await db.execute(
+        select(Post)
+        .join(PostRecommend, Post.id == PostRecommend.post_id)
+        .where(PostRecommend.user_id == current_user.id)
+        .order_by(PostRecommend.created_at.desc())
+    )
+    return result.scalars().all()
