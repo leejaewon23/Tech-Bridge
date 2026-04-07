@@ -7,6 +7,9 @@ import app.models.user
 import app.models.post
 import app.models.comment
 import app.models.interaction
+import app.models.job
+import app.models.contest
+import app.models.scrap
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):

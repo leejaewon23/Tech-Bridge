@@ -14,6 +14,7 @@ from app.core.security import (
     hash_password, verify_password,
     create_access_token, create_refresh_token, decode_token
 )
+from app.core.config import settings
 import os
 import shutil
 
@@ -162,7 +163,7 @@ async def delete_account(
 # ── 12. 관리자 회원가입
 @router.post("/signup/admin", response_model=UserResponse, status_code=201)
 async def signup_admin(data: UserCreate, admin_secret: str, db: AsyncSession = Depends(get_db)):
-    if admin_secret != os.getenv("ADMIN_SECRET", "admin_secret_change_me"):
+    if admin_secret != settings.ADMIN_SECRET:
         raise HTTPException(status_code=403, detail="관리자 코드가 틀렸습니다.")
     result = await db.execute(select(User).where(User.email == data.email))
     if result.scalar_one_or_none():
@@ -181,7 +182,7 @@ async def signup_admin(data: UserCreate, admin_secret: str, db: AsyncSession = D
 # ── 13. 관리자 승격
 @router.patch("/promote/admin")
 async def promote_to_admin(email: str, admin_secret: str, db: AsyncSession = Depends(get_db)):
-    if admin_secret != os.getenv("ADMIN_SECRET", "admin_secret_change_me"):
+    if admin_secret != settings.ADMIN_SECRET:
         raise HTTPException(status_code=403, detail="관리자 코드가 틀렸습니다.")
     result = await db.execute(select(User).where(User.email == email))
     user = result.scalar_one_or_none()

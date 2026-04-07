@@ -10,6 +10,7 @@ from app.models.job import Job
 from app.models.contest import Contest
 from app.models.scrap import Scrap
 
+
 async def init_db():
     print("🗑️  기존 테이블을 전부 삭제합니다...")
     async with engine.begin() as conn:
