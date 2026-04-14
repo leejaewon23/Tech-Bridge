@@ -1,11 +1,14 @@
+from datetime import datetime, timedelta
+
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, update
 from jose import JWTError
 from fastapi.security import OAuth2PasswordBearer
 
 from app.database import get_db
 from app.models.user import User
+from app.models.password_reset import PasswordResetToken
 from app.schemas.user import (
     UserCreate, UserLogin, UserResponse, TokenResponse,
     FindIdRequest, FindPasswordRequest, ResetPasswordRequest,
@@ -13,10 +16,13 @@ from app.schemas.user import (
 )
 from app.core.security import (
     hash_password, verify_password,
-    create_access_token, create_refresh_token, decode_token
+    create_access_token, create_refresh_token, decode_token,
+    generate_reset_token, hash_reset_token,
 )
 import os
 import shutil
+
+PASSWORD_RESET_EXPIRE_MINUTES = 15
 
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -99,22 +105,78 @@ async def find_id(data: FindIdRequest, db: AsyncSession = Depends(get_db)):
     masked_email = email[:2] + "*" * len(hidden) + email[email.index("@"):]
     return {"email": masked_email}
 
-# ── 6. 비밀번호 찾기
+# ── 6. 비밀번호 찾기 (재설정 토큰 발급)
 @router.post("/find-password")
 async def find_password(data: FindPasswordRequest, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == data.email))
-    if not result.scalar_one_or_none():
-        raise HTTPException(status_code=404, detail="해당 이메일의 유저를 찾을 수 없습니다")
-    return {"message": f"{data.email} 로 임시 비밀번호를 발송했습니다"}
+    user = result.scalar_one_or_none()
 
-# ── 7. 비밀번호 재설정
+    # User Enumeration 방지: 이메일 존재 여부와 무관하게 동일한 메시지 반환
+    if not user:
+        return {"message": "이메일이 등록되어 있다면 비밀번호 재설정 안내를 발송했습니다"}
+
+    # 기존 미사용 토큰 전부 무효화 (토큰 재발급 시 이전 토큰 차단)
+    await db.execute(
+        update(PasswordResetToken)
+        .where(
+            PasswordResetToken.user_id == user.id,
+            PasswordResetToken.used == False,  # noqa: E712
+        )
+        .values(used=True)
+    )
+
+    # 새 토큰 생성 — 평문은 클라이언트에만, 해시만 DB에 저장
+    plain_token = generate_reset_token()
+    reset_record = PasswordResetToken(
+        user_id=user.id,
+        token_hash=hash_reset_token(plain_token),
+        expires_at=datetime.utcnow() + timedelta(minutes=PASSWORD_RESET_EXPIRE_MINUTES),
+    )
+    db.add(reset_record)
+    await db.commit()
+
+    # TODO: 운영 환경에서는 아래 줄을 제거하고 이메일 발송으로 교체
+    # await send_password_reset_email(user.email, plain_token)
+    return {
+        "message": "비밀번호 재설정 안내를 발송했습니다",
+        "dev_token": plain_token,  # ⚠️ 개발용 — 운영 배포 전 반드시 제거
+    }
+
+
+# ── 7. 비밀번호 재설정 (토큰 검증 후 변경)
 @router.patch("/reset-password")
 async def reset_password(data: ResetPasswordRequest, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(User).where(User.email == data.email))
-    user = result.scalar_one_or_none()
+    # 1) 토큰 해시로 DB 조회
+    token_hash = hash_reset_token(data.token)
+    result = await db.execute(
+        select(PasswordResetToken).where(
+            PasswordResetToken.token_hash == token_hash,
+            PasswordResetToken.used == False,  # noqa: E712
+        )
+    )
+    reset_record = result.scalar_one_or_none()
+
+    if not reset_record:
+        raise HTTPException(status_code=400, detail="유효하지 않은 토큰입니다")
+
+    # 2) 만료 시간 검증
+    if reset_record.expires_at < datetime.utcnow():
+        raise HTTPException(
+            status_code=400,
+            detail=f"만료된 토큰입니다 ({PASSWORD_RESET_EXPIRE_MINUTES}분 이내에 사용해야 합니다)",
+        )
+
+    # 3) 유저 조회 및 비밀번호 변경
+    user_result = await db.execute(select(User).where(User.id == reset_record.user_id))
+    user = user_result.scalar_one_or_none()
     if not user:
         raise HTTPException(status_code=404, detail="유저를 찾을 수 없습니다")
+
     user.password = hash_password(data.new_password)
+
+    # 4) 토큰 사용 처리 (재사용 방지)
+    reset_record.used = True
+
     await db.commit()
     return {"message": "비밀번호가 재설정되었습니다"}
 

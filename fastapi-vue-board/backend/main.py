@@ -8,6 +8,7 @@ import app.models.user
 import app.models.post
 import app.models.comment
 import app.models.interaction
+import app.models.password_reset  # PasswordResetToken 테이블 생성에 필요
 import os
 
 @asynccontextmanager

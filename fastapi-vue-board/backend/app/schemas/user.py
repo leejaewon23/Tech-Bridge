@@ -36,7 +36,7 @@ class FindPasswordRequest(BaseModel):
     email: EmailStr
 
 class ResetPasswordRequest(BaseModel):
-    email: EmailStr
+    token: str          # /find-password에서 발급받은 재설정 토큰
     new_password: str
 
 class UpdateProfileRequest(BaseModel):
