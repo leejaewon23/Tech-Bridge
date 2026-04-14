@@ -14,4 +14,17 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+// 응답 인터셉터(401) 처리
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (err.response?.status === 401) {
+      useAuthStore().logout()
+      router.push('/login')
+    }
+    return Promise.reject(err)
+  }
+)
+
+
 export default api

@@ -12,7 +12,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function fetchMe() {
     if (!token.value) return
     try {
-      const { data } = await api.get(`/auth/me?token=${token.value}`)
+      const { data } = await api.get('/auth/me')
       user.value = data
     } catch {
       logout()

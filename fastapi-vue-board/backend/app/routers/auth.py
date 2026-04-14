@@ -2,6 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select
 from jose import JWTError
+from fastapi.security import OAuth2PasswordBearer
 
 from app.database import get_db
 from app.models.user import User
@@ -17,10 +18,13 @@ from app.core.security import (
 import os
 import shutil
 
+
 router = APIRouter(prefix="/auth", tags=["Auth"])
 
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+
 # ── 현재 유저 가져오기
-async def get_current_user(token: str, db: AsyncSession = Depends(get_db)):
+async def get_current_user(token: str = Depends(oauth2_scheme), db: AsyncSession = Depends(get_db)):
     try:
         payload = decode_token(token)
         user_id = int(payload.get("sub"))
@@ -42,6 +46,7 @@ async def signup(data: UserCreate, db: AsyncSession = Depends(get_db)):
         email=data.email,
         username=data.username,
         password=hash_password(data.password)
+
     )
     db.add(new_user)
     await db.commit()
