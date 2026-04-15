@@ -1,40 +1,54 @@
 <template>
-  <header class="navbar">
-    <div class="navbar-inner">
+  <header class="navbar-wrap">
+    <div class="navbar-shell">
       <div class="navbar-left">
         <RouterLink to="/" class="logo">
-          <span class="logo-text">MiQ</span>
-          <span class="logo-badge">미리보기</span>
+          <span class="logo-mark">MiQ</span>
+          <span class="logo-copy">
+            <strong>Career Board</strong>
+            <small>개발자 메인 허브</small>
+          </span>
         </RouterLink>
-        <nav class="nav-links">
+
+        <nav class="nav-links" aria-label="주요 메뉴">
           <RouterLink to="/posts" class="nav-link">게시글</RouterLink>
           <RouterLink to="/jobs" class="nav-link">채용 공고</RouterLink>
           <RouterLink to="/contests" class="nav-link">공모전</RouterLink>
           <RouterLink to="/community" class="nav-link">커뮤니티</RouterLink>
         </nav>
       </div>
+
       <div class="navbar-right">
         <button class="icon-btn" aria-label="검색">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <circle cx="11" cy="11" r="8" />
             <path d="m21 21-4.35-4.35" />
           </svg>
         </button>
 
-        <!-- 비로그인 -->
         <template v-if="!authStore.isLoggedIn">
           <RouterLink to="/login" class="btn-ghost">로그인</RouterLink>
-          <RouterLink to="/register" class="btn-primary">회원가입</RouterLink>
+          <RouterLink to="/register" class="btn-primary">
+            회원가입
+            <span class="btn-icon">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M5 12h14" />
+                <path d="m13 5 7 7-7 7" />
+              </svg>
+            </span>
+          </RouterLink>
         </template>
 
-        <!-- 로그인 후 -->
         <template v-else>
           <div class="user-menu" @click="toggleDropdown" ref="menuRef">
             <div class="user-avatar">
               {{ authStore.user?.username?.[0] ?? '유' }}
             </div>
-            <span class="user-name">{{ authStore.user?.username }}</span>
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <div class="user-copy">
+              <strong>{{ authStore.user?.username }}</strong>
+              <small>내 보드</small>
+            </div>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
               <path d="m6 9 6 6 6-6" />
             </svg>
 
@@ -50,7 +64,7 @@
 </template>
 
 <script setup>
-import { ref, onMounted, onUnmounted } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
@@ -69,8 +83,8 @@ function handleLogout() {
   router.push('/')
 }
 
-function onClickOutside(e) {
-  if (menuRef.value && !menuRef.value.contains(e.target)) {
+function onClickOutside(event) {
+  if (menuRef.value && !menuRef.value.contains(event.target)) {
     dropdownOpen.value = false
   }
 }
@@ -79,206 +93,265 @@ onMounted(() => {
   document.addEventListener('click', onClickOutside)
   authStore.fetchMe()
 })
+
 onUnmounted(() => {
   document.removeEventListener('click', onClickOutside)
 })
 </script>
 
 <style scoped>
-.navbar {
+.navbar-wrap {
   position: sticky;
   top: 0;
-  z-index: 100;
-  background: #ffffff;
-  border-bottom: 1px solid #e5e7eb;
+  z-index: 40;
+  padding: 1rem 0 0;
 }
 
-.navbar-inner {
-  max-width: 1200px;
+.navbar-shell {
+  width: min(1200px, calc(100% - 32px));
   margin: 0 auto;
-  padding: 0 24px;
-  height: 64px;
+  padding: 0.8rem 1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 1rem;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.58);
+  background: rgba(255, 251, 246, 0.7);
+  backdrop-filter: blur(22px);
+  box-shadow:
+    0 24px 60px -34px rgba(76, 56, 41, 0.34),
+    inset 0 1px 0 rgba(255, 255, 255, 0.8);
 }
 
-.navbar-left {
+.navbar-left,
+.navbar-right,
+.logo,
+.nav-links,
+.nav-link,
+.btn-primary,
+.btn-ghost,
+.icon-btn,
+.user-menu {
   display: flex;
   align-items: center;
-  gap: 40px;
 }
 
+.navbar-left,
 .logo {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  text-decoration: none;
-}
-
-.logo-text {
-  font-size: 22px;
-  font-weight: 800;
-  color: #111827;
-  letter-spacing: -0.5px;
-}
-
-.logo-badge {
-  font-size: 10px;
-  font-weight: 600;
-  background: #e0e7ff;
-  color: #4f46e5;
-  padding: 2px 6px;
-  border-radius: 4px;
+  gap: 0.9rem;
 }
 
 .nav-links {
-  display: flex;
-  gap: 4px;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.logo {
+  text-decoration: none;
+  color: var(--color-ink);
+}
+
+.logo-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.85rem;
+  height: 2.85rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #312821, #835d43);
+  color: #fff8f2;
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: -0.05em;
+  box-shadow: 0 16px 30px -24px rgba(131, 93, 67, 0.85);
+}
+
+.logo-copy strong,
+.user-copy strong {
+  display: block;
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+
+.logo-copy small,
+.user-copy small {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+}
+
+.nav-link,
+.btn-ghost,
+.btn-primary,
+.icon-btn,
+.user-menu {
+  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .nav-link {
-  padding: 8px 12px;
-  font-size: 15px;
-  font-weight: 500;
-  color: #374151;
+  padding: 0.72rem 0.95rem;
+  border-radius: 999px;
+  color: #5d4a38;
+  font-size: 0.92rem;
+  font-weight: 600;
   text-decoration: none;
-  border-radius: 6px;
-  transition: background 0.15s, color 0.15s;
 }
 
 .nav-link:hover,
 .nav-link.router-link-active {
-  background: #f3f4f6;
-  color: #111827;
+  background: rgba(196, 142, 102, 0.12);
+  color: var(--color-ink);
 }
 
 .navbar-right {
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  gap: 0.55rem;
 }
 
 .icon-btn {
-  width: 36px;
-  height: 36px;
-  border: none;
-  background: transparent;
-  border-radius: 8px;
-  cursor: pointer;
-  display: flex;
-  align-items: center;
   justify-content: center;
-  color: #6b7280;
-  transition: background 0.15s;
+  width: 2.8rem;
+  height: 2.8rem;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.48);
+  color: #5d4a38;
+  cursor: pointer;
 }
 
-.icon-btn:hover {
-  background: #f3f4f6;
-  color: #111827;
+.btn-ghost,
+.btn-primary {
+  justify-content: center;
+  min-height: 2.9rem;
+  padding: 0.75rem 1rem;
+  border-radius: 999px;
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
 }
 
 .btn-ghost {
-  padding: 8px 16px;
-  font-size: 14px;
-  font-weight: 500;
-  color: #374151;
-  text-decoration: none;
-  border-radius: 8px;
-  transition: background 0.15s;
-}
-
-.btn-ghost:hover {
-  background: #f3f4f6;
+  color: var(--color-ink);
 }
 
 .btn-primary {
-  padding: 8px 18px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #ffffff;
-  background: #3b82f6;
-  text-decoration: none;
-  border-radius: 8px;
-  transition: background 0.15s;
+  gap: 0.6rem;
+  color: #fff8f2;
+  background: linear-gradient(135deg, #2f2722, #7e5a41);
+  box-shadow: 0 18px 40px -24px rgba(126, 90, 65, 0.78);
 }
 
-.btn-primary:hover {
-  background: #2563eb;
+.btn-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.7rem;
+  height: 1.7rem;
+  border-radius: 999px;
+  background: rgba(255, 248, 242, 0.14);
 }
 
-/* 유저 메뉴 */
+.icon-btn:hover,
+.btn-ghost:hover,
+.btn-primary:hover,
+.user-menu:hover {
+  transform: translateY(-1px) scale(1.01);
+}
+
+.icon-btn:active,
+.btn-primary:active {
+  transform: scale(0.98);
+}
+
 .user-menu {
   position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
-  border-radius: 10px;
+  gap: 0.7rem;
+  padding: 0.42rem 0.75rem 0.42rem 0.42rem;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.48);
   cursor: pointer;
-  transition: background 0.15s;
-  user-select: none;
-}
-
-.user-menu:hover {
-  background: #f3f4f6;
 }
 
 .user-avatar {
-  width: 30px;
-  height: 30px;
-  border-radius: 50%;
-  background: #e0e7ff;
-  color: #4338ca;
-  font-size: 13px;
-  font-weight: 700;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-}
-
-.user-name {
-  font-size: 14px;
-  font-weight: 600;
-  color: #374151;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(196, 142, 102, 0.2), rgba(255, 255, 255, 0.85));
+  color: #5d4a38;
+  font-size: 0.88rem;
+  font-weight: 700;
 }
 
 .dropdown {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 10px);
   right: 0;
-  background: #ffffff;
-  border: 1px solid #e5e7eb;
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.1);
-  min-width: 140px;
-  overflow: hidden;
-  z-index: 200;
+  min-width: 11rem;
+  padding: 0.45rem;
+  border-radius: 1.2rem;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 251, 246, 0.94);
+  box-shadow: 0 28px 60px -34px rgba(76, 56, 41, 0.34);
 }
 
 .dropdown-item {
-  display: block;
   width: 100%;
-  padding: 10px 16px;
-  font-size: 14px;
-  color: #374151;
-  text-decoration: none;
+  display: flex;
+  align-items: center;
+  padding: 0.8rem 0.9rem;
+  border: 0;
+  border-radius: 0.95rem;
   background: transparent;
-  border: none;
-  text-align: left;
+  color: var(--color-ink);
+  font-size: 0.92rem;
+  font-weight: 600;
+  text-decoration: none;
   cursor: pointer;
-  transition: background 0.1s;
 }
 
 .dropdown-item:hover {
-  background: #f9fafb;
+  background: rgba(196, 142, 102, 0.12);
 }
 
-.dropdown-item.danger {
-  color: #ef4444;
+.danger {
+  color: #a8563f;
 }
 
-.dropdown-item.danger:hover {
-  background: #fef2f2;
+@media (max-width: 900px) {
+  .navbar-shell {
+    flex-direction: column;
+    align-items: stretch;
+    border-radius: 2rem;
+  }
+
+  .navbar-left,
+  .navbar-right {
+    justify-content: space-between;
+  }
+
+  .nav-links {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    padding-bottom: 0.15rem;
+  }
+}
+
+@media (max-width: 640px) {
+  .navbar-shell {
+    width: min(100% - 24px, 1200px);
+    padding: 0.85rem;
+  }
+
+  .logo-copy small,
+  .user-copy small {
+    display: none;
+  }
+
+  .icon-btn {
+    display: none;
+  }
 }
 </style>
