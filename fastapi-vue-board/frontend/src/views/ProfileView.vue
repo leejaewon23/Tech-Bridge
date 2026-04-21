@@ -1,145 +1,151 @@
 <template>
-  <div class="profile-page">
-    <div class="profile-inner">
-      <h1 class="page-title">내 프로필</h1>
-
-      <div class="profile-grid">
-        <!-- 왼쪽: 프로필 카드 -->
-        <div class="profile-card">
-          <div class="avatar-section">
-            <div class="avatar-wrapper">
-              <img
-                v-if="avatarPreview || user?.profile_image"
-                :src="avatarPreview || `http://localhost:8000/${user.profile_image}`"
-                alt="프로필 사진"
-                class="avatar-img"
-              />
-              <div v-else class="avatar-placeholder">
-                {{ user?.username?.[0] ?? '유' }}
-              </div>
-              <label class="avatar-edit-btn" title="사진 변경">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
-                  <circle cx="12" cy="13" r="4" />
-                </svg>
-                <input type="file" accept="image/*" class="hidden-input" @change="onFileChange" />
-              </label>
-            </div>
-
-            <div v-if="avatarFile" class="avatar-actions">
-              <button class="btn-sm-primary" :disabled="avatarUploading" @click="uploadAvatar">
-                <span v-if="avatarUploading" class="spinner-sm"></span>
-                <span v-else>저장</span>
-              </button>
-              <button class="btn-sm-ghost" @click="cancelAvatar">취소</button>
-            </div>
-          </div>
-
-          <div class="profile-info">
-            <p class="profile-username">{{ user?.username }}</p>
-            <p class="profile-email">{{ user?.email }}</p>
-            <p v-if="user?.bio" class="profile-bio">{{ user?.bio }}</p>
-            <p v-else class="profile-bio empty">소개가 없어요</p>
-            <span class="profile-role" :class="user?.role">{{ user?.role === 'admin' ? '관리자' : '일반 회원' }}</span>
-          </div>
+  <main class="profile-page">
+    <section class="profile-hero page-shell">
+      <div class="section-head">
+        <div>
+          <span class="eyebrow">My Dashboard</span>
+          <h1 class="page-title">내 프로필</h1>
         </div>
+        <p>메인 보드와 동일한 무드로 프로필 정보와 보안 설정을 한 화면에서 관리할 수 있습니다.</p>
+      </div>
 
-        <!-- 오른쪽: 설정 섹션들 -->
+      <div class="profile-layout">
+        <aside class="double-shell profile-card">
+          <div class="double-core card-core">
+            <div class="avatar-section">
+              <div class="avatar-wrapper">
+                <img
+                  v-if="avatarPreview || user?.profile_image"
+                  :src="avatarPreview || `http://localhost:8000/${user.profile_image}`"
+                  alt="프로필 사진"
+                  class="avatar-img"
+                />
+                <div v-else class="avatar-placeholder">
+                  {{ user?.username?.[0] ?? '유' }}
+                </div>
+                <label class="avatar-edit-btn" title="사진 변경">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                    <circle cx="12" cy="13" r="4" />
+                  </svg>
+                  <input type="file" accept="image/*" class="hidden-input" @change="onFileChange" />
+                </label>
+              </div>
+
+              <div v-if="avatarFile" class="avatar-actions">
+                <button class="btn-sm-primary" :disabled="avatarUploading" @click="uploadAvatar">
+                  <span v-if="avatarUploading" class="spinner-sm"></span>
+                  <span v-else>저장</span>
+                </button>
+                <button class="btn-sm-ghost" @click="cancelAvatar">취소</button>
+              </div>
+            </div>
+
+            <div class="profile-info">
+              <p class="profile-username">{{ user?.username }}</p>
+              <p class="profile-email">{{ user?.email }}</p>
+              <p v-if="user?.bio" class="profile-bio">{{ user?.bio }}</p>
+              <p v-else class="profile-bio empty">소개가 없어요</p>
+              <span class="profile-role" :class="user?.role">{{ user?.role === 'admin' ? '관리자' : '일반 회원' }}</span>
+            </div>
+          </div>
+        </aside>
+
         <div class="settings-col">
-
-          <!-- 기본 정보 수정 -->
-          <section class="settings-section">
-            <h2 class="section-title">기본 정보</h2>
-            <form @submit.prevent="handleUpdateProfile" class="settings-form">
-              <div class="form-group">
-                <label>닉네임</label>
-                <input v-model="profileForm.username" type="text" placeholder="닉네임을 입력하세요" :class="{ error: profileErrors.username }" />
-                <span v-if="profileErrors.username" class="error-msg">{{ profileErrors.username }}</span>
-              </div>
-              <div class="form-group">
-                <label>소개</label>
-                <textarea
-                  v-model="profileForm.bio"
-                  placeholder="간단한 소개를 작성해보세요 (최대 200자)"
-                  maxlength="200"
-                  rows="3"
-                ></textarea>
-                <span class="char-count">{{ profileForm.bio?.length ?? 0 }} / 200</span>
-              </div>
-              <p v-if="profileSuccess" class="success-msg">{{ profileSuccess }}</p>
-              <p v-if="profileError" class="error-msg">{{ profileError }}</p>
-              <button type="submit" class="btn-save" :disabled="profileLoading">
-                <span v-if="profileLoading" class="spinner-sm"></span>
-                <span v-else>저장하기</span>
-              </button>
-            </form>
+          <section class="double-shell settings-section">
+            <div class="double-core section-core">
+              <h2 class="section-title">기본 정보</h2>
+              <form @submit.prevent="handleUpdateProfile" class="settings-form">
+                <div class="form-group">
+                  <label>닉네임</label>
+                  <input v-model="profileForm.username" type="text" placeholder="닉네임을 입력하세요" :class="{ error: profileErrors.username }" />
+                  <span v-if="profileErrors.username" class="error-msg">{{ profileErrors.username }}</span>
+                </div>
+                <div class="form-group">
+                  <label>소개</label>
+                  <textarea
+                    v-model="profileForm.bio"
+                    placeholder="간단한 소개를 작성해보세요 (최대 200자)"
+                    maxlength="200"
+                    rows="3"
+                  ></textarea>
+                  <span class="char-count">{{ profileForm.bio?.length ?? 0 }} / 200</span>
+                </div>
+                <p v-if="profileSuccess" class="success-msg">{{ profileSuccess }}</p>
+                <p v-if="profileError" class="error-msg">{{ profileError }}</p>
+                <button type="submit" class="btn-save" :disabled="profileLoading">
+                  <span v-if="profileLoading" class="spinner-sm"></span>
+                  <span v-else>저장하기</span>
+                </button>
+              </form>
+            </div>
           </section>
 
-          <!-- 비밀번호 변경 -->
-          <section class="settings-section">
-            <h2 class="section-title">비밀번호 변경</h2>
-            <form @submit.prevent="handleChangePassword" class="settings-form">
-              <div class="form-group">
-                <label>현재 비밀번호</label>
-                <div class="input-wrapper">
-                  <input
-                    v-model="pwForm.current"
-                    :type="showPw.current ? 'text' : 'password'"
-                    placeholder="현재 비밀번호를 입력하세요"
-                    :class="{ error: pwErrors.current }"
-                    autocomplete="current-password"
-                  />
-                  <button type="button" class="toggle-pw" @click="showPw.current = !showPw.current">
-                    <EyeIcon :open="showPw.current" />
-                  </button>
+          <section class="double-shell settings-section">
+            <div class="double-core section-core">
+              <h2 class="section-title">비밀번호 변경</h2>
+              <form @submit.prevent="handleChangePassword" class="settings-form">
+                <div class="form-group">
+                  <label>현재 비밀번호</label>
+                  <div class="input-wrapper">
+                    <input
+                      v-model="pwForm.current"
+                      :type="showPw.current ? 'text' : 'password'"
+                      placeholder="현재 비밀번호를 입력하세요"
+                      :class="{ error: pwErrors.current }"
+                      autocomplete="current-password"
+                    />
+                    <button type="button" class="toggle-pw" @click="showPw.current = !showPw.current">
+                      <EyeIcon :open="showPw.current" />
+                    </button>
+                  </div>
+                  <span v-if="pwErrors.current" class="error-msg">{{ pwErrors.current }}</span>
                 </div>
-                <span v-if="pwErrors.current" class="error-msg">{{ pwErrors.current }}</span>
-              </div>
-              <div class="form-group">
-                <label>새 비밀번호</label>
-                <div class="input-wrapper">
-                  <input
-                    v-model="pwForm.newPw"
-                    :type="showPw.newPw ? 'text' : 'password'"
-                    placeholder="8자 이상 입력하세요"
-                    :class="{ error: pwErrors.newPw }"
-                    autocomplete="new-password"
-                  />
-                  <button type="button" class="toggle-pw" @click="showPw.newPw = !showPw.newPw">
-                    <EyeIcon :open="showPw.newPw" />
-                  </button>
+                <div class="form-group">
+                  <label>새 비밀번호</label>
+                  <div class="input-wrapper">
+                    <input
+                      v-model="pwForm.newPw"
+                      :type="showPw.newPw ? 'text' : 'password'"
+                      placeholder="8자 이상 입력하세요"
+                      :class="{ error: pwErrors.newPw }"
+                      autocomplete="new-password"
+                    />
+                    <button type="button" class="toggle-pw" @click="showPw.newPw = !showPw.newPw">
+                      <EyeIcon :open="showPw.newPw" />
+                    </button>
+                  </div>
+                  <span v-if="pwErrors.newPw" class="error-msg">{{ pwErrors.newPw }}</span>
                 </div>
-                <span v-if="pwErrors.newPw" class="error-msg">{{ pwErrors.newPw }}</span>
-              </div>
-              <div class="form-group">
-                <label>새 비밀번호 확인</label>
-                <div class="input-wrapper">
-                  <input
-                    v-model="pwForm.confirm"
-                    :type="showPw.confirm ? 'text' : 'password'"
-                    placeholder="새 비밀번호를 다시 입력하세요"
-                    :class="{ error: pwErrors.confirm }"
-                    autocomplete="new-password"
-                  />
-                  <button type="button" class="toggle-pw" @click="showPw.confirm = !showPw.confirm">
-                    <EyeIcon :open="showPw.confirm" />
-                  </button>
+                <div class="form-group">
+                  <label>새 비밀번호 확인</label>
+                  <div class="input-wrapper">
+                    <input
+                      v-model="pwForm.confirm"
+                      :type="showPw.confirm ? 'text' : 'password'"
+                      placeholder="새 비밀번호를 다시 입력하세요"
+                      :class="{ error: pwErrors.confirm }"
+                      autocomplete="new-password"
+                    />
+                    <button type="button" class="toggle-pw" @click="showPw.confirm = !showPw.confirm">
+                      <EyeIcon :open="showPw.confirm" />
+                    </button>
+                  </div>
+                  <span v-if="pwErrors.confirm" class="error-msg">{{ pwErrors.confirm }}</span>
                 </div>
-                <span v-if="pwErrors.confirm" class="error-msg">{{ pwErrors.confirm }}</span>
-              </div>
-              <p v-if="pwSuccess" class="success-msg">{{ pwSuccess }}</p>
-              <p v-if="pwError" class="error-msg">{{ pwError }}</p>
-              <button type="submit" class="btn-save" :disabled="pwLoading">
-                <span v-if="pwLoading" class="spinner-sm"></span>
-                <span v-else>비밀번호 변경</span>
-              </button>
-            </form>
+                <p v-if="pwSuccess" class="success-msg">{{ pwSuccess }}</p>
+                <p v-if="pwError" class="error-msg">{{ pwError }}</p>
+                <button type="submit" class="btn-save" :disabled="pwLoading">
+                  <span v-if="pwLoading" class="spinner-sm"></span>
+                  <span v-else>비밀번호 변경</span>
+                </button>
+              </form>
+            </div>
           </section>
-
         </div>
       </div>
-    </div>
-  </div>
+    </section>
+  </main>
 </template>
 
 <script setup>
@@ -291,42 +297,99 @@ export default { components: { EyeIcon } }
 
 <style scoped>
 .profile-page {
-  min-height: calc(100vh - 64px);
-  background: #f9fafb;
-  padding: 48px 24px 80px;
+  padding: 8.5rem 0 6rem;
 }
 
-.profile-inner {
-  max-width: 900px;
+.page-shell {
+  width: min(1200px, calc(100% - 32px));
   margin: 0 auto;
 }
 
-.page-title {
-  font-size: 24px;
-  font-weight: 800;
-  color: #111827;
-  margin-bottom: 32px;
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.5rem 0.9rem;
+  border-radius: 999px;
+  background: rgba(196, 142, 102, 0.12);
+  border: 1px solid rgba(196, 142, 102, 0.18);
+  color: var(--color-accent);
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
 }
 
-.profile-grid {
+.section-head {
   display: grid;
-  grid-template-columns: 260px 1fr;
-  gap: 28px;
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: end;
+  margin-bottom: 1.5rem;
+}
+
+.page-title,
+.section-title {
+  text-wrap: balance;
+  word-break: keep-all;
+}
+
+.page-title {
+  margin-top: 1rem;
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 5vw, 3.8rem);
+  line-height: 1.02;
+  letter-spacing: -0.05em;
+  color: var(--color-ink);
+}
+
+.section-head p,
+.profile-bio,
+.profile-email,
+.char-count {
+  color: var(--color-muted);
+}
+
+.section-head p {
+  max-width: 36rem;
+  line-height: 1.7;
+}
+
+.profile-layout {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.36fr) minmax(0, 0.64fr);
+  gap: 1rem;
   align-items: start;
 }
 
-/* 프로필 카드 */
+.double-shell {
+  padding: 1px;
+  border-radius: 2rem;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.78), rgba(255, 255, 255, 0.32)),
+    rgba(17, 24, 39, 0.05);
+  box-shadow:
+    0 30px 80px -42px rgba(43, 31, 18, 0.26),
+    inset 0 1px 0 rgba(255, 255, 255, 0.68);
+}
+
+.double-core {
+  border-radius: calc(2rem - 1px);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(253, 249, 243, 0.86));
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+
 .profile-card {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid #e5e7eb;
-  padding: 28px 20px;
+  position: sticky;
+  top: 88px;
+}
+
+.card-core {
+  padding: 1.4rem;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 16px;
-  position: sticky;
-  top: 88px;
+  gap: 1rem;
 }
 
 .avatar-section {
@@ -347,21 +410,21 @@ export default { components: { EyeIcon } }
   height: 96px;
   border-radius: 50%;
   object-fit: cover;
-  border: 3px solid #e5e7eb;
+  border: 3px solid rgba(88, 70, 53, 0.12);
 }
 
 .avatar-placeholder {
   width: 96px;
   height: 96px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #dbeafe, #e0e7ff);
+  background: linear-gradient(135deg, #f2e7da, #f7f4ed);
   display: flex;
   align-items: center;
   justify-content: center;
   font-size: 36px;
   font-weight: 700;
-  color: #4338ca;
-  border: 3px solid #e5e7eb;
+  color: #5d4a38;
+  border: 3px solid rgba(88, 70, 53, 0.12);
 }
 
 .avatar-edit-btn {
@@ -371,17 +434,17 @@ export default { components: { EyeIcon } }
   width: 28px;
   height: 28px;
   border-radius: 50%;
-  background: #3b82f6;
+  background: linear-gradient(135deg, #2f2722, #7e5a41);
   color: #ffffff;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  border: 2px solid #ffffff;
-  transition: background 0.15s;
+  border: 2px solid #fff;
+  transition: transform 0.25s ease;
 }
 
-.avatar-edit-btn:hover { background: #2563eb; }
+.avatar-edit-btn:hover { transform: translateY(-1px); }
 
 .hidden-input { display: none; }
 
@@ -392,7 +455,7 @@ export default { components: { EyeIcon } }
 
 .btn-sm-primary {
   padding: 6px 14px;
-  background: #3b82f6;
+  background: linear-gradient(135deg, #2f2722, #7e5a41);
   color: #fff;
   border: none;
   border-radius: 8px;
@@ -402,25 +465,25 @@ export default { components: { EyeIcon } }
   display: flex;
   align-items: center;
   gap: 4px;
-  transition: background 0.15s;
+  transition: transform 0.25s ease;
 }
 
-.btn-sm-primary:hover:not(:disabled) { background: #2563eb; }
+.btn-sm-primary:hover:not(:disabled) { transform: translateY(-1px); }
 .btn-sm-primary:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .btn-sm-ghost {
   padding: 6px 14px;
   background: transparent;
   color: #6b7280;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid rgba(88, 70, 53, 0.16);
   border-radius: 8px;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: all 0.15s;
+  transition: all 0.25s ease;
 }
 
-.btn-sm-ghost:hover { border-color: #9ca3af; color: #374151; }
+.btn-sm-ghost:hover { border-color: rgba(126, 90, 65, 0.36); color: var(--color-ink); }
 
 .profile-info {
   text-align: center;
@@ -428,26 +491,24 @@ export default { components: { EyeIcon } }
 }
 
 .profile-username {
-  font-size: 18px;
+  font-size: 1.2rem;
   font-weight: 700;
-  color: #111827;
+  color: var(--color-ink);
   margin-bottom: 4px;
 }
 
 .profile-email {
-  font-size: 13px;
-  color: #9ca3af;
+  font-size: 0.82rem;
   margin-bottom: 10px;
 }
 
 .profile-bio {
-  font-size: 13px;
-  color: #4b5563;
+  font-size: 0.9rem;
   line-height: 1.5;
   margin-bottom: 12px;
 }
 
-.profile-bio.empty { color: #d1d5db; }
+.profile-bio.empty { color: #b8b1a6; }
 
 .profile-role {
   display: inline-block;
@@ -455,36 +516,37 @@ export default { components: { EyeIcon } }
   font-weight: 600;
   padding: 3px 10px;
   border-radius: 20px;
-  background: #e0e7ff;
-  color: #4338ca;
+  background: rgba(196, 142, 102, 0.12);
+  color: var(--color-accent);
 }
 
 .profile-role.admin {
-  background: #fef3c7;
-  color: #d97706;
+  background: rgba(180, 138, 95, 0.2);
+  color: #7b552f;
 }
 
-/* 설정 컬럼 */
 .settings-col {
   display: flex;
   flex-direction: column;
-  gap: 20px;
+  gap: 1rem;
 }
 
 .settings-section {
-  background: #ffffff;
-  border-radius: 16px;
-  border: 1px solid #e5e7eb;
-  padding: 28px;
+  border-radius: 2rem;
+}
+
+.section-core {
+  padding: 1.4rem;
 }
 
 .section-title {
-  font-size: 16px;
+  font-size: 1.3rem;
+  font-family: var(--font-display);
   font-weight: 700;
-  color: #111827;
+  color: var(--color-ink);
   margin-bottom: 20px;
   padding-bottom: 14px;
-  border-bottom: 1px solid #f3f4f6;
+  border-bottom: 1px solid rgba(88, 70, 53, 0.08);
 }
 
 .settings-form {
@@ -500,50 +562,49 @@ export default { components: { EyeIcon } }
 }
 
 .form-group label {
-  font-size: 14px;
+  font-size: 0.9rem;
   font-weight: 600;
-  color: #374151;
+  color: var(--color-ink);
 }
 
 .form-group input {
   height: 44px;
   padding: 0 14px;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid rgba(88, 70, 53, 0.12);
   border-radius: 10px;
   font-size: 15px;
-  color: #111827;
+  color: var(--color-ink);
   outline: none;
-  transition: border-color 0.15s;
+  transition: border-color 0.25s ease;
 }
 
 .form-group input:focus {
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  border-color: rgba(126, 90, 65, 0.42);
+  box-shadow: 0 0 0 3px rgba(126, 90, 65, 0.12);
 }
 
 .form-group input.error { border-color: #ef4444; }
 
 .form-group textarea {
   padding: 12px 14px;
-  border: 1.5px solid #e5e7eb;
+  border: 1.5px solid rgba(88, 70, 53, 0.12);
   border-radius: 10px;
   font-size: 14px;
-  color: #111827;
+  color: var(--color-ink);
   outline: none;
   resize: vertical;
   font-family: inherit;
-  transition: border-color 0.15s;
+  transition: border-color 0.25s ease;
   line-height: 1.5;
 }
 
 .form-group textarea:focus {
-  border-color: #6366f1;
-  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.1);
+  border-color: rgba(126, 90, 65, 0.42);
+  box-shadow: 0 0 0 3px rgba(126, 90, 65, 0.12);
 }
 
 .char-count {
   font-size: 11px;
-  color: #9ca3af;
   text-align: right;
 }
 
@@ -559,22 +620,22 @@ export default { components: { EyeIcon } }
   border: none;
   background: transparent;
   cursor: pointer;
-  color: #9ca3af;
+  color: #9f9a90;
   display: flex;
   align-items: center;
   padding: 0;
-  transition: color 0.15s;
+  transition: color 0.2s ease;
 }
 
-.toggle-pw:hover { color: #6366f1; }
+.toggle-pw:hover { color: var(--color-accent); }
 
 .error-msg { font-size: 12px; color: #ef4444; }
 
 .success-msg {
   font-size: 13px;
-  color: #059669;
-  background: #ecfdf5;
-  border: 1px solid #a7f3d0;
+  color: #14532d;
+  background: #eefbf2;
+  border: 1px solid #c7eed5;
   border-radius: 8px;
   padding: 10px 14px;
   text-align: center;
@@ -582,14 +643,14 @@ export default { components: { EyeIcon } }
 
 .btn-save {
   height: 46px;
-  background: #3b82f6;
+  background: linear-gradient(135deg, #2f2722, #7e5a41);
   color: #ffffff;
   border: none;
   border-radius: 10px;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer;
-  transition: background 0.15s;
+  transition: transform 0.25s ease;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -598,7 +659,7 @@ export default { components: { EyeIcon } }
   padding: 0 24px;
 }
 
-.btn-save:hover:not(:disabled) { background: #2563eb; }
+.btn-save:hover:not(:disabled) { transform: translateY(-1px); }
 .btn-save:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .spinner-sm {
@@ -612,12 +673,24 @@ export default { components: { EyeIcon } }
 
 @keyframes spin { to { transform: rotate(360deg); } }
 
-@media (max-width: 700px) {
-  .profile-grid {
+@media (max-width: 1024px) {
+  .section-head,
+  .profile-layout {
     grid-template-columns: 1fr;
   }
+
   .profile-card {
     position: static;
+  }
+}
+
+@media (max-width: 768px) {
+  .profile-page {
+    padding-top: 7rem;
+  }
+
+  .page-shell {
+    width: min(100% - 24px, 1200px);
   }
 }
 </style>
