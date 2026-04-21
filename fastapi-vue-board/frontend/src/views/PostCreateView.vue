@@ -5,14 +5,14 @@
       <h1 class="title">게시글을<br>작성하세요!</h1>
     </header>
     <div class="form-card card reveal" style="--index: 1">
-     <div class="input-group">
+      <div class="input-group">
         <label>제목</label>
         <input type="text" v-model="post.title" placeholder="제목을 입력하세요" class="styled-input">
       </div>
 
       <div class="input-row">
         <div class="input-group">
-         <label>직무 분야</label>
+          <label>직무 분야</label>
           <select v-model="post.job_category" class="styled-select">
             <option value="">분야 선택</option>
             <option value="백엔드">백엔드</option>
@@ -85,6 +85,8 @@ export default {
     // 1. 토큰을 가져옵니다. 
     // (이전 질문에서 access_token이라고 하셨으니 그대로 유지합니다)
     const token = localStorage.getItem('access_token');
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    console.log(payload)
 
     // 2. [로그인 체크] 토큰이 아예 없는 경우
     if (!token) {
@@ -104,8 +106,8 @@ export default {
       const payload = JSON.parse(atob(parts[1]));
 
       // author_id 설정
-      if (payload && payload.user_id) {
-        this.post.author_id = payload.user_id;
+      if (payload && payload.sub) {
+        this.post.author_id = payload.sub;
       } else {
         console.warn("Payload에 user_id가 없습니다.");
       }
@@ -126,8 +128,8 @@ export default {
   methods: {
     initReveal() {
       const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => { 
-          if (entry.isIntersecting) entry.target.classList.add("is-visible"); 
+        entries.forEach(entry => {
+          if (entry.isIntersecting) entry.target.classList.add("is-visible");
         });
       }, { threshold: 0.1 });
       document.querySelectorAll(".reveal").forEach(el => observer.observe(el));
@@ -168,29 +170,42 @@ export default {
     },
     // 게시글 저장 버튼 클릭 시 실행되는 함수 (예: submitPost)
     async submitPost() {
-      // 1. 확인하신 대로 'access_token'이라는 이름으로 가져옵니다.
-      const token = localStorage.getItem('access_token');
+      // 유효성 검사
+      if (!this.post.title || !this.post.content || !this.post.job_category) {
+        alert("제목, 내용, 직무 분야를 모두 입력해주세요.");
+        return;
+      }
 
+      const token = localStorage.getItem('access_token');
       if (!token) {
         alert("로그인 세션이 만료되었습니다. 다시 로그인해주세요.");
         this.$router.push('/login');
         return;
       }
 
+      // ✅ this.postData → this.post 로 수정, region도 합쳐서 전송
+      const postData = {
+        title: this.post.title,
+        content: this.post.content,
+        job_category: this.post.job_category,
+        region: this.selectedDistrict
+          ? `${this.selectedCity} ${this.selectedDistrict}`
+          : this.selectedCity,
+        author_id: this.post.author_id
+      };
+
       try {
-        // 2. axios 요청 시 headers에 토큰을 실어 보냅니다.
-        await axios.post('http://localhost:8000/posts', this.postData, {
+        await axios.post('http://localhost:8000/posts', postData, {
           headers: {
-            // 'Bearer ' 뒤에 한 칸 공백 필수!
             Authorization: `Bearer ${token}`
           }
         });
-
         alert("게시글이 성공적으로 등록되었습니다.");
         this.$router.push('/posts');
       } catch (error) {
-        console.error("에러 발생:", error.response);
-        alert("게시글 저장에 실패했습니다.");
+        // ✅ 에러 상세 내용 출력해서 원인 파악
+        console.error("에러 발생:", error.response?.data);
+        alert("게시글 저장 실패: " + JSON.stringify(error.response?.data?.detail));
       }
     }
   }
@@ -291,6 +306,7 @@ label {
   transition: 0.3s;
   border: none;
 }
+
 .submit-btn {
   flex: 1;
   padding: 16px;
