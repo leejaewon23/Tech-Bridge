@@ -5,7 +5,11 @@ const api = axios.create({
   headers: { 'Content-Type': 'application/json' },
 })
 
+<<<<<<< HEAD
 // 요청 인터셉터 - 토큰 자동 첨부
+=======
+// 요청마다 localStorage에서 토큰을 읽어 Authorization 헤더 자동 추가
+>>>>>>> develop
 api.interceptors.request.use((config) => {
   const token = localStorage.getItem('access_token')
   if (token) {
@@ -14,6 +18,7 @@ api.interceptors.request.use((config) => {
   return config
 })
 
+<<<<<<< HEAD
 // 응답 인터셉터(401) 처리
 api.interceptors.response.use(
   (res) => res,
@@ -27,4 +32,6 @@ api.interceptors.response.use(
 )
 
 
+=======
+>>>>>>> develop
 export default api
