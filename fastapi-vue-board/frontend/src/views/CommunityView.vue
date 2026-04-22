@@ -389,13 +389,18 @@ const filteredPosts = computed(() => {
 }
 
 .side-column {
+  width: 320px;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  height: auto;
-  /* fit-content 대신 auto 권장 */
-  top: 24px;
-  margin-top: 32px;
+  gap: 30px;
+  position: sticky;
+  /* top 값을 40px에서 100px 정도로 늘려줍니다. */
+  /* 헤더 높이가 높다면 더 큰 값(예: 120px)으로 조절하세요. */
+  top: 100px; 
+  height: fit-content;
+  
+  /* z-index를 추가하여 혹시 다른 요소 뒤로 숨는 것을 방지합니다. */
+  z-index: 10;
 }
 
 /* 사이드바 카드 */

@@ -7,14 +7,14 @@
       <button class="write-btn" @click="goToWrite">글쓰기</button>
     </header>
 
-      <div class="filter-wrapper card reveal">
-        <div class="search-row">
-       <div class="search-box">
+    <div class="filter-wrapper card reveal">
+      <div class="search-row">
+        <div class="search-box">
           <i class="fas fa-search search-icon"></i>
           <input type="text" v-model="searchQuery" placeholder="제목이나 작성자 검색" class="search-input">
         </div>
         <div class="sort-options">
-         <span :class="{ active: currentSort === 'popular' }" @click="currentSort = 'popular'">인기순</span>
+          <span :class="{ active: currentSort === 'popular' }" @click="currentSort = 'popular'">인기순</span>
           <span class="divider">|</span>
           <span :class="{ active: currentSort === 'latest' }" @click="currentSort = 'latest'">최신순</span>
           <span class="divider">|</span>
@@ -43,8 +43,10 @@
 
         <div class="post-main-section">
           <h3 class="post-title">{{ post.title }}</h3>
-          <p class="post-author">작성자: {{ post.author_id || 'User_' + post.id }}</p>
+          <p class="post-author">작성자: {{ post.author_name || post.author_id }}</p>
+          <p class="post-like">❤️ {{ post.like_count || 0 }}</p>
           <p class="post-excerpt">{{ post.content }}</p>
+
         </div>
 
         <div class="post-meta-section">
@@ -71,6 +73,7 @@ import axios from 'axios';
 
 export default {
   data() {
+
     return {
       searchQuery: '',
       selectedCategory: '전체',
@@ -81,54 +84,61 @@ export default {
           id: 9999,
           title: "[공지] 커뮤니티 가이드라인을 확인해주세요.",
           author_id: "admin",
+          admin_name: "홍길동",
           job_category: "기획",
           content: "깨끗한 커뮤니티 문화를 지향합니다.",
           view_count: 1250,
           created_at: new Date().toISOString()
         }
+
       ]
     }
   },
   // PostView.vue 의 computed 부분 수정
- // PostView.vue 의 computed 부분 수정
-computed: {
-  sortedPosts() {
-    // 원본 데이터가 배열인지 확인하고 복사본(list)을 생성합니다. [cite: 10]
-    let list = Array.isArray(this.posts) ? [...this.posts] : [];
+  // PostView.vue 의 computed 부분 수정
+  computed: {
+    sortedPosts() {
+      // 원본 데이터가 배열인지 확인하고 복사본(list)을 생성합니다. [cite: 10]
+      let list = Array.isArray(this.posts) ? [...this.posts] : [];
 
-    // 1. 검색어 필터링 [cite: 11]
-    if (this.searchQuery && this.searchQuery.trim() !== '') {
-      const query = this.searchQuery.toLowerCase().trim();
-      list = list.filter(p => 
-        (p.title && p.title.toLowerCase().includes(query)) ||
-        (p.content && p.content.toLowerCase().includes(query))
-      );
+      // 1. 검색어 필터링 [cite: 11]
+      if (this.searchQuery && this.searchQuery.trim() !== '') {
+        const query = this.searchQuery.toLowerCase().trim();
+        list = list.filter(p =>
+          (p.title && p.title.toLowerCase().includes(query)) ||
+          (p.content && p.content.toLowerCase().includes(query))
+        );
+      }
+
+      // 2. 카테고리 필터링 (수정된 부분) 
+      if (this.selectedCategory && this.selectedCategory !== '전체') {
+        // 'posts'가 아닌 'list'를 필터링하고 다시 'list'에 할당해야 합니다.
+        list = list.filter(post => {
+          return post.job_category === this.selectedCategory;
+        });
+      }
+
+      // 3. 정렬 로직 [cite: 14, 15]
+      if (this.currentSort === 'popular' || this.currentSort === 'views') {
+        return list.sort((a, b) => (b.view_count || 0) - (a.view_count || 0));
+      }
+
+      return list.sort((a, b) => (b.id || 0) - (a.id || 0));
     }
-
-    // 2. 카테고리 필터링 (수정된 부분) 
-    if (this.selectedCategory && this.selectedCategory !== '전체') {
-      // 'posts'가 아닌 'list'를 필터링하고 다시 'list'에 할당해야 합니다.
-      list = list.filter(post => {
-        return post.job_category === this.selectedCategory;
-      });
-    }
-
-    // 3. 정렬 로직 [cite: 14, 15]
-    if (this.currentSort === 'popular' || this.currentSort === 'views') {
-      return list.sort((a, b) => (b.view_count || 0) - (a.view_count || 0));
-    }
-
-    return list.sort((a, b) => (b.id || 0) - (a.id || 0));
-  }
-},
+  },
 
   async created() { await this.fetchPosts(); },
   mounted() { this.initReveal(); },
   methods: {
     async fetchPosts() {
       try {
-        const response = await axios.get('http://localhost:8000/posts');
-        if (response.data) this.posts = [...this.posts, ...response.data];
+        const response = await axios.get('http://localhost:8000/posts/');
+        if (response.data) {
+          // API 데이터에는 like_count가 그대로 유지됨
+          // 하드코딩 공지글은 따로 보존
+          const fixedPosts = this.posts.filter(p => p.id === 9999);
+          this.posts = [...fixedPosts, ...response.data];
+        }
         this.$nextTick(() => this.initReveal());
       } catch (e) { console.error(e); }
     },
@@ -335,6 +345,13 @@ computed: {
 .post-author {
   font-size: 13px;
   color: #a68b6a;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.post-like {
+  font-size: 13px;
+  color: #e57373;
   font-weight: 600;
   margin-bottom: 4px;
 }

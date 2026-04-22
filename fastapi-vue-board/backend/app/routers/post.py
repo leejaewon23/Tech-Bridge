@@ -1,42 +1,59 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from sqlalchemy import desc
+from sqlalchemy import select , desc , func
 from typing import List, Optional
 
 from app.database import get_db
 from app.models.post import Post
 from app.schemas.post import PostCreate, PostUpdate, PostResponse
+from app.models.user import User
+from app.models.interaction import PostLike
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
 # 1. 목록 조회 + 검색 + 필터링 (GET)
 @router.get("/", response_model=List[PostResponse])
 async def get_posts(
-    skip: int = 0, 
+    skip: int = 0,
     limit: int = 10,
     search: Optional[str] = Query(None, description="제목 또는 내용 검색"),
     job_category: Optional[str] = Query(None, description="직무별 필터"),
     region: Optional[str] = Query(None, description="지역별 필터"),
     db: AsyncSession = Depends(get_db)
 ):
-    query = select(Post)
+    query = (
+        select(Post, User.username, func.count(PostLike.post_id).label("like_count"))
+        .join(User, Post.author_id == User.id, isouter=True)
+        .outerjoin(PostLike, Post.id == PostLike.post_id)
+        .group_by(Post.id, User.username)
+    )
 
-    # 검색어가 있으면 제목이나 내용에 포함된 것만 찾음 (ilike는 대소문자 무시)
     if search:
         query = query.where(Post.title.ilike(f"%{search}%") | Post.content.ilike(f"%{search}%"))
-    
-    # 직무 필터가 있으면 해당 직무만 찾음
     if job_category:
         query = query.where(Post.job_category == job_category)
-        
-    # 지역 필터가 있으면 해당 지역만 찾음
     if region:
         query = query.where(Post.region == region)
 
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
-    return result.scalars().all()
+    posts = []
+    for post, username, like_count in result.all():
+        post_dict = {
+            "id": post.id,
+            "title": post.title,
+            "content": post.content,
+            "job_category": post.job_category,
+            "region": post.region,
+            "author_id": post.author_id,
+            "author_name": username,
+            "view_count": post.view_count,
+            "like_count": like_count,  # ← 추가
+            "created_at": post.created_at,
+            "updated_at": post.updated_at,
+        }
+        posts.append(post_dict)
+    return posts
 
 @router.get("/popular", response_model=list[PostResponse])
 async def get_popular_posts(db: AsyncSession = Depends(get_db)):
@@ -52,11 +69,17 @@ async def get_popular_posts(db: AsyncSession = Depends(get_db)):
 # 2. 상세 조회 (GET)
 @router.get("/{post_id}", response_model=PostResponse)
 async def get_post(post_id: int, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Post).where(Post.id == post_id))
-    post = result.scalar()
-
-    if not post:
+    result = await db.execute(
+        select(Post, User.username)
+        .join(User, Post.author_id == User.id, isouter=True)
+        .where(Post.id == post_id)
+    )
+    row = result.first()
+    if not row:
         raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
+    
+    post, username = row
+    post.author_name = username
     post.view_count += 1
     await db.commit()
     await db.refresh(post)

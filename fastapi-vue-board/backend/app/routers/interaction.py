@@ -43,10 +43,18 @@ async def remove_like(post_id: int, user_id: int, db: AsyncSession = Depends(get
     await db.commit()
     return {"message": "좋아요가 취소되었습니다."}
 
+# 3. 좋아요 여부 확인
+@router.get("/{post_id}/likes/{user_id}")
+async def check_like(post_id: int, user_id: int, db: AsyncSession = Depends(get_db)):
+    query = select(PostLike).where(PostLike.post_id == post_id, PostLike.user_id == user_id)
+    result = await db.execute(query)
+    liked = result.scalar_one_or_none() is not None
+    return {"liked": liked}
+
 
 # --- [ 추천(Recommend) 기능 ] ---
 
-# 3. 추천 추가
+# 4. 추천 추가
 @router.post("/{post_id}/recommends")
 async def add_recommend(post_id: int, req: InteractionRequest, db: AsyncSession = Depends(get_db)):
     # 중복 체크

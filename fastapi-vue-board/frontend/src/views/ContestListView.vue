@@ -1,9 +1,10 @@
 <template>
-  <div class="contest-container"> <header class="contest-header reveal" style="--index: 0">
+  <div class="contest-container">
+    <header class="contest-header reveal" style="--index: 0">
       <p class="subtitle">CONTEST & CHALLENGE</p>
-     <h1 class="title">🏆 공모전</h1>
+      <h1 class="title">🏆 공모전</h1>
       <h3>IT 공모전과 해커톤에 도전하세요!</h3>
-   </header>
+    </header>
 
     <div class="filter-wrapper card reveal" style="--index: 1">
       <div class="filter-top-row">
@@ -29,26 +30,31 @@
     </div>
 
     <div class="contest-grid">
-      <div v-for="(contest, index) in sortedContests" :key="contest.id" 
-           class="contest-card card reveal" 
-           :style="{ '--index': index + 2 }">
-        
+      <div v-for="(contest, index) in sortedContests" :key="contest.id" class="contest-card card reveal"
+        :style="{ '--index': index + 2 }">
+
         <div class="card-body">
           <div class="card-top-status">
+            <button class="scrap-btn" @click.stop="toggleScrap(contest.id, 'contest')"
+              :class="{ scrapped: scrappedIds.includes(contest.id + '_contest') }">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="bookmark-icon">
+                <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
+              </svg>
+            </button>
             <span class="d-day-tag" :class="{ 'urgent': contest.dDay <= 7 }">
               {{ contest.dDay === 0 ? '오늘 마감' : `D-${contest.dDay}` }}
             </span>
-            <span class="view-count">조회 {{ contest.views.toLocaleString() }}</span>
+            <span class="view-count">조회 {{ (contest.views || 0).toLocaleString() }}</span>
           </div>
 
           <div class="main-info-section">
             <div class="company-row">
               <p class="company-name-large">{{ contest.organizer }}</p>
-              <div class="company-logo-small" :style="{ backgroundColor: contest.themeColor }">
-                <span class="logo-text-small">{{ contest.logoText }}</span>
+              <div class="company-logo-small" :style="{ backgroundColor: contest.themeColor || '#ccc' }">
+                <span class="logo-text-small">{{ contest.logoText || 'C' }}</span>
               </div>
             </div>
-            
+
             <h3 class="contest-title">{{ contest.title }}</h3>
 
             <div class="skills-tags">
@@ -83,61 +89,76 @@
 </template>
 
 <script>
+import axios from 'axios';
+
 export default {
   data() {
     return {
+      scrappedIds: [],
+      currentUserId: null,
       searchQuery: '',
-      categories: ['전체','기획', '아이디어', '디자인', '개발/SW', '논문/학술'], // 페이지 성격에 맞게 수정
+      selectedCategory: '전체',
+      categories: ['전체', '기획', '아이디어', '디자인', '개발/SW', '논문/학술'],
       currentSort: 'popular',
       contests: [
-        { id: 1, organizer: 'Goodle', title: '2025 AI/ML 챌린지', dDay: 7, target: '일반인/학생', prize: '총 5,000만', benefit: '인턴십 기회', views: 1234, date: '2026-04-10', themeColor: '#FEE500', logoText: 'G', tags: ['AI/ML', '딥러닝','Python'] },
-        { id: 2, organizer: '네이버', title: '웹서비스 개발 공모전', dDay: 5, target: '일반인/학생', prize: '총 3,000만', benefit: '입사 지원권', views: 892, date: '2026-04-15', themeColor: '#03C75A', logoText: 'N', tags: ['웹개발', 'React', 'Node.js'] },
-        { id: 3, organizer: '삼성전자', title: '제 8회 삼성 보안 기술 포럼', dDay: 15, target: '대학(원)생', prize: '총 5,000만', benefit: '채용 가산점', views: 520, date: '2026-04-17', themeColor: '#0747AD', logoText: 'S', tags: ['보안', '해킹', '논문'] },
-        { id: 4, organizer: '과학기술정보통신부', title: '공공데이터 활용 창업경진대회', dDay: 3, target: '전국민', prize: '총 1억', benefit: '창업 지원', views: 410, date: '2026-04-16', themeColor: '#1e3a8a', logoText: 'G', tags: ['창업', '공공데이터', '기획'] },
-        { id: 5, organizer: '카카오', title: 'Kakao Arena: 쇼핑 추천 시스템', dDay: 20, target: '일반인/학생', prize: '총 2,000만', benefit: '인턴십 기회', views: 730, date: '2026-04-10', themeColor: '#FEE500', logoText: 'K', tags: ['추천시스템', '데이터분석'] },
-        
+        { id: 1, organizer: 'Goodle', title: '2025 AI/ML 챌린지', dDay: 7, target: '일반인/학생', prize: '총 5,000만', benefit: '인턴십 기회', views: 1234, date: '2026-04-10', themeColor: '#FEE500', logoText: 'G', tags: ['AI/ML', '딥러닝', 'Python'], category: '개발/SW' },
+        { id: 2, organizer: '네이버', title: '웹서비스 개발 공모전', dDay: 5, target: '일반인/학생', prize: '총 3,000만', benefit: '입사 지원권', views: 892, date: '2026-04-15', themeColor: '#03C75A', logoText: 'N', tags: ['웹개발', 'React', 'Node.js'], category: '개발/SW' },
+        { id: 3, organizer: '삼성전자', title: '제 8회 삼성 보안 기술 포럼', dDay: 15, target: '대학(원)생', prize: '총 5,000만', benefit: '채용 가산점', views: 520, date: '2026-04-17', themeColor: '#0747AD', logoText: 'S', tags: ['보안', '해킹', '논문'], category: '논문/학술' },
+        { id: 4, organizer: '과학기술정보통신부', title: '공공데이터 활용 창업경진대회', dDay: 3, target: '전국민', prize: '총 1억', benefit: '창업 지원', views: 410, date: '2026-04-16', themeColor: '#1e3a8a', logoText: 'G', tags: ['창업', '공공데이터', '기획'], category: '기획' },
+        { id: 5, organizer: '카카오', title: 'Kakao Arena: 쇼핑 추천 시스템', dDay: 20, target: '일반인/학생', prize: '총 2,000만', benefit: '인턴십 기회', views: 730, date: '2026-04-10', themeColor: '#FEE500', logoText: 'K', tags: ['추천시스템', '데이터분석'], category: '개발/SW' },
       ]
     }
   },
   computed: {
-
-    filteredItems() {
-      let list = [...this.items];
+    filteredContests() {
+      if (!this.contests || !Array.isArray(this.contests)) return [];
+      let list = [...this.contests];
 
       // 카테고리 필터링
       if (this.selectedCategory !== '전체') {
         list = list.filter(item => item.category === this.selectedCategory);
       }
+
+      // 검색어 필터링
+      if (this.searchQuery) {
+        const q = this.searchQuery.toLowerCase();
+        list = list.filter(c =>
+          (c.title && c.title.toLowerCase().includes(q)) ||
+          (c.organizer && c.organizer.toLowerCase().includes(q)) ||
+          (c.tags && c.tags.some(tag => tag.toLowerCase().includes(q)))
+        );
+      }
       return list;
     },
     sortedContests() {
-      let list = [...this.contests];
+      let list = [...this.filteredContests];
 
-      
-      
-      // 검색 필터링
-      if (this.searchQuery) {
-        const q = this.searchQuery.toLowerCase();
-        list = list.filter(c => 
-          c.title.toLowerCase().includes(q) || 
-          c.organizer.toLowerCase().includes(q) ||
-          c.tags.some(tag => tag.toLowerCase().includes(q))
-        );
+      if (this.currentSort === 'popular') {
+        return list.sort((a, b) => (b.views || 0) - (a.views || 0));
       }
-      
-      // 정렬 로직
-      if (this.currentSort === 'popular') return list.sort((a, b) => b.views - a.views);
-      if (this.currentSort === 'latest') return list.sort((a, b) => new Date(b.date) - new Date(a.date));
-      if (this.currentSort === 'prize') return list.sort((a, b) => b.benefit - a.benefit);
-      
+      if (this.currentSort === 'latest') {
+        return list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+      }
+      if (this.currentSort === 'prize') {
+        // 상금순: 상금 문자열의 길이나 혜택 길이를 기준으로 정렬 (에러 방지용)
+        return list.sort((a, b) => (b.benefit?.length || 0) - (a.benefit?.length || 0));
+      }
       return list;
     }
   },
   mounted() {
     this.$nextTick(() => {
-      setTimeout(() => {
-        this.initReveal();
-      }, 100);
+      setTimeout(async () => {
+        try {
+          this.initReveal();
+          await Promise.allSettled([
+            this.fetchCurrentUser(),
+            this.fetchMyScraps()
+          ]);
+        } catch (error) {
+          console.error("초기화 중 오류 발생:", error);
+        }
+      }, 200);
     });
   },
   methods: {
@@ -149,64 +170,118 @@ export default {
           }
         });
       };
-      const observer = new IntersectionObserver(observerCallback, { threshold: 0.01 });
+      const observer = new IntersectionObserver(observerCallback, { threshold: 0.1 });
       const reveals = document.querySelectorAll(".reveal");
+
       if (reveals.length === 0) {
-        setTimeout(() => this.initReveal(), 100);
+        setTimeout(() => this.initReveal(), 200);
         return;
       }
       reveals.forEach((el) => observer.observe(el));
+    },
+    async fetchCurrentUser() {
+      const token = localStorage.getItem('access_token');
+      if (!token) return;
+      try {
+        const res = await axios.get('http://localhost:8000/auth/me', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        this.currentUserId = res.data.id;
+      } catch (e) { console.error("사용자 정보 로드 실패"); }
+    },
+    async fetchMyScraps() {
+      const token = localStorage.getItem('access_token');
+      if (!token) return;
+      try {
+        const res = await axios.get('http://localhost:8000/scraps/', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.data && Array.isArray(res.data)) {
+          this.scrappedIds = res.data.map(s =>
+            s.job_id ? s.job_id + '_job' : s.contest_id + '_contest'
+          );
+        }
+      } catch (e) { this.scrappedIds = []; }
+    },
+    async toggleScrap(targetId, type) {
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        alert('로그인 후 이용할 수 있습니다.');
+        return;
+      }
+
+      const key = `${targetId}_${type}`;
+      const isScrapped = this.scrappedIds.includes(key);
+
+      try {
+        if (isScrapped) {
+          const res = await axios.get('http://localhost:8000/scraps/', {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+
+          if (res.data && Array.isArray(res.data)) {
+            // 공모전이므로 contest_id로 비교
+            const scrap = res.data.find(s => s.contest_id === targetId);
+            if (scrap) {
+              await axios.delete(`http://localhost:8000/scraps/${scrap.id}`, {
+                headers: { Authorization: `Bearer ${token}` }
+              });
+              this.scrappedIds = this.scrappedIds.filter(id => id !== key);
+            }
+          }
+        } else {
+          await axios.post('http://localhost:8000/scraps/',
+            { scrap_type: type, target_id: targetId },
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          this.scrappedIds = [...this.scrappedIds, key];
+        }
+      } catch (e) {
+        console.error("스크랩 처리 중 에러:", e);
+      }
     }
   }
 }
 </script>
 
 <style scoped>
-/* contestListView.vue와 동일한 스타일 가이드 사용 */
-.contest-container { max-width: 1440px; margin: 0 auto; padding: 60px 40px; background-color: transparent; font-family: 'Pretendard', sans-serif; }
-.contest-header { margin-bottom: 50px; }
-.title { font-size: 34px; font-weight: 800; color: #1a1a1a; line-height: 1.3; }
-.subtitle { color: #a68b6a; font-weight: 700; margin-bottom: 10px; }
+.contest-container {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 60px 40px;
+  font-family: 'Pretendard', sans-serif;
+}
 
-/* 필터 전체를 감싸는 영역 */
+.title {
+  font-size: 34px;
+  font-weight: 800;
+  color: #1a1a1a;
+  margin-bottom: 5px;
+}
+
+.subtitle {
+  color: #a68b6a;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
 .filter-wrapper {
   display: flex;
-  flex-direction: column; /* 전체를 위(검색/정렬) 아래(카테고리)로 배치 */
+  flex-direction: column;
   gap: 20px;
   padding: 25px;
   background: white;
   border-radius: 15px;
-  margin-bottom : 20px;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  margin-bottom: 20px;
 }
 
-/* 검색창과 정렬 옵션을 양 끝으로 정렬 */
 .filter-top-row {
   display: flex;
-  justify-content: space-between; /* 검색창은 왼쪽, 정렬은 오른쪽 */
-  align-items: center; /* 세로 높이 중앙 맞춤 */
+  justify-content: space-between;
+  align-items: center;
   width: 100%;
   gap: 20px;
-}
-
-/* 정렬 옵션 스타일 */
-.sort-options {
-  white-space: nowrap; /* 줄바꿈 방지 */
-  font-size: 14px;
-}
-
-/* 2단: 카테고리 행 */
-.category-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  justify-content: flex-start; /* 왼쪽 정렬 */
-}
-
-/* 3. 검색창 너비 조정 (정렬 옵션 공간 확보) */
-/* 검색창 너비 확보 */
-.search-box {
-  flex: 1; 
-  max-width: 500px;
 }
 
 .search-input {
@@ -214,18 +289,43 @@ export default {
   background: #f2f0ed;
   padding: 12px 20px;
   border-radius: 12px;
-  width: 500px;
+  width: 400px;
   outline: none;
 }
-.sort-options span { cursor: pointer; margin: 0 10px; transition: 0.3s; }
-.sort-options span.active { color: #5d4037; font-weight: 700; }
-.sort-options span { cursor: pointer; margin: 0 10px; transition: 0.3s; }
-.sort-options span.active { color: #5d4037; font-weight: 700; }
 
-.contest-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
-.card { background: white; border-radius: 28px; box-shadow: 0 10px 40px rgba(0,0,0,0.03); transition: transform 0.3s ease; }
-.contest-card:hover { transform: translateY(-8px); }
+.sort-options {
+  white-space: nowrap;
+  font-size: 14px;
+  color: #bbb;
+}
 
+.sort-options span {
+  cursor: pointer;
+  margin: 0 10px;
+}
+
+.sort-options span.active {
+  color: #5d4037;
+  font-weight: 700;
+}
+
+.contest-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+}
+
+.card {
+  background: white;
+  border-radius: 28px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.03);
+}
+
+.category-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
 
 .tag-btn {
   padding: 8px 18px;
@@ -235,7 +335,6 @@ export default {
   color: #888;
   font-size: 13px;
   cursor: pointer;
-  transition: 0.2s;
 }
 
 .tag-btn.active {
@@ -244,51 +343,186 @@ export default {
   border-color: #5d4037;
 }
 
-.tag-btn:hover {
-  background: #e5e0d8;
+.card-body {
+  padding: 35px;
 }
 
-.card-body { padding: 35px; }
-.card-top-status { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-bottom: 15px; }
-.d-day-tag { background: #f0e6db; color: #8d6e63; padding: 3px 10px; border-radius: 6px; font-size: 11px; font-weight: 800; }
-.d-day-tag.urgent { background: #ffebee; color: #e53935; }
-.view-count { font-size: 12px; color: #ccc; }
+.card-top-status {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
 
-.main-info-section { display: flex; flex-direction: column; margin-bottom: 25px; }
-.company-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
-.company-name-large { font-size: 26px; font-weight: 800; color: #1a1a1a; letter-spacing: -0.5px; }
-.company-logo-small { width: 32px; height: 32px; border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
-.logo-text-small { color: white; font-size: 16px; font-weight: 800; }
+.d-day-tag {
+  background: #f0e6db;
+  color: #8d6e63;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
 
-.contest-title { font-size: 19px; font-weight: 700; color: #5d4037; line-height: 1.2; margin-bottom: 12px; }
-.skills-tags { display: flex; flex-wrap: wrap; gap: 6px; }
-.skill-badge { font-size: 12px; color: #a68b6a; font-weight: 600; background: #fdfaf7; padding: 2px 8px; border-radius: 4px; }
+.d-day-tag.urgent {
+  background: #ffebee;
+  color: #e53935;
+}
 
-.card-footer { display: flex; gap: 30px; padding-top: 20px; border-top: 1px solid #f5f5f5; }
-.footer-item { display: flex; flex-direction: column; }
-.label { font-size: 11px; color: #bbb; margin-bottom: 4px; }
-.value { font-size: 14px; color: #555; font-weight: 600; }
-.salary { color: #5d4037; }
+.view-count {
+  font-size: 12px;
+  color: #ccc;
+}
 
-.card-action { padding: 0 35px 35px 35px; }
-.apply-btn { width: 100%; background: #f8f6f3; border: none; padding: 15px; border-radius: 18px; color: #5d4037; font-weight: 700; cursor: pointer; transition: 0.3s; }
-.apply-btn:hover { background: #5d4037; color: white; }
+.company-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
 
-/* Reveal 애니메이션 스타일 */
-.reveal { 
-  opacity: 0; 
-  transform: translateY(2rem); 
-  filter: blur(8px); 
-  /* transition이 빠져있다면 추가해주는 것이 좋습니다 */
+.company-name-large {
+  font-size: 26px;
+  font-weight: 800;
+  color: #1a1a1a;
+}
+
+.company-logo-small {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo-text-small {
+  color: white;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.contest-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #5d4037;
+  margin-bottom: 12px;
+}
+
+.skill-badge {
+  font-size: 12px;
+  color: #a68b6a;
+  background: #fdfaf7;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-right: 5px;
+}
+
+.card-footer {
+  display: flex;
+  gap: 30px;
+  padding-top: 20px;
+  border-top: 1px solid #f5f5f5;
+  margin-top: 20px;
+}
+
+.footer-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  font-size: 11px;
+  color: #bbb;
+}
+
+.value {
+  font-size: 14px;
+  color: #555;
+  font-weight: 600;
+}
+
+.salary {
+  color: #5d4037;
+}
+
+.card-action {
+  padding: 0 35px 35px 35px;
+}
+
+.apply-btn {
+  width: 100%;
+  background: #f8f6f3;
+  border: none;
+  padding: 15px;
+  border-radius: 18px;
+  color: #5d4037;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.apply-btn:hover {
+  background: #5d4037;
+  color: white;
+}
+
+/* 배경과 테두리를 없앤 스크랩 버튼 */
+.scrap-btn {
+  background: none;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease;
+  margin-right: auto; /* 기존처럼 왼쪽 정렬 유지 */
+}
+
+/* 호버 시 살짝 커지는 효과 */
+.scrap-btn:hover {
+  transform: scale(1.1);
+}
+
+/* 북마크 아이콘 기본 스타일 */
+.bookmark-icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #ccc;
+  stroke-width: 2;
+  transition: all 0.3s ease;
+}
+
+/* 스크랩 활성화 상태 */
+.scrapped .bookmark-icon {
+  fill: #5d4037;
+  stroke: #5d4037;
+}
+
+/* 호버 시 테두리 색상 변경 */
+.scrap-btn:hover .bookmark-icon {
+  stroke: #5d4037;
+}
+
+/* Reveal 애니메이션 */
+.reveal {
+  opacity: 0;
+  transform: translateY(2rem);
+  filter: blur(8px);
   transition: all 0.9s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.reveal.is-visible { 
-  opacity: 1; /* 핵심: 이게 실행되어야 보입니다 */
-  transform: translateY(0); 
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
   filter: blur(0);
 }
-@keyframes fadeInUp { from { opacity: 0; transform: translateY(2rem); filter: blur(8px); } to { opacity: 1; transform: translateY(0); filter: blur(0); } }
 
-@media (max-width: 900px) { .contest-grid { grid-template-columns: 1fr; } }
+@media (max-width: 900px) {
+  .contest-grid {
+    grid-template-columns: 1fr;
+  }
+}
 </style>

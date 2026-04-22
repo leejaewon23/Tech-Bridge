@@ -1,16 +1,16 @@
 <template>
   <div class="job-container">
-    <header class="job-header reveal">
+    <header class="job-header reveal" style="--index: 0">
       <p class="subtitle">CAREER OPPORTUNITIES</p>
       <h1 class="title">💼 채용 공고</h1>
       <h3>IT 기업의 최신 기업 정보를 확인하세요.</h3>
     </header>
 
-    <div class="filter-wrapper card reveal">
+    <div class="filter-wrapper card reveal" style="--index: 1">
       <div class="filter-top-row">
         <div class="search-box">
           <i class="fas fa-search search-icon"></i>
-          <input type="text" v-model="searchQuery" placeholder="공모전 명, 주최 기관 검색" class="search-input">
+          <input type="text" v-model="searchQuery" placeholder="공고 명, 회사명 검색" class="search-input">
         </div>
 
         <div class="sort-options">
@@ -29,22 +29,29 @@
         </button>
       </div>
     </div>
-    <div class="job-grid">
-      <div v-for="(job, index) in sortedJobs" :key="job.id" class="job-card card reveal" :style="{ '--index': index }">
 
+    <div class="job-grid">
+      <div v-for="(job, index) in sortedJobs" :key="job.id" class="job-card card reveal"
+        :style="{ '--index': index + 2 }">
         <div class="card-body">
           <div class="card-top-status">
+            <button class="scrap-btn" @click.stop="toggleScrap(job.id, 'job')"
+              :class="{ scrapped: scrappedIds.includes(job.id + '_job') }">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="bookmark-icon">
+                <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
+              </svg>
+            </button>
             <span class="d-day-tag" :class="{ 'urgent': job.dDay <= 3 }">
               {{ job.dDay === 0 ? '오늘 마감' : `D-${job.dDay}` }}
             </span>
-            <span class="view-count">조회 {{ job.views.toLocaleString() }}</span>
+            <span class="view-count">조회 {{ (job.views || 0).toLocaleString() }}</span>
           </div>
 
           <div class="main-info-section">
             <div class="company-row">
               <p class="company-name-large">{{ job.company }}</p>
-              <div class="company-logo-small" :style="{ backgroundColor: job.themeColor }">
-                <span class="logo-text-small">{{ job.logoText }}</span>
+              <div class="company-logo-small" :style="{ backgroundColor: job.themeColor || '#ccc' }">
+                <span class="logo-text-small">{{ job.logoText || 'C' }}</span>
               </div>
             </div>
 
@@ -84,27 +91,78 @@
 </template>
 
 <script>
+import axios from 'axios';
+
 export default {
   data() {
     return {
       searchQuery: '',
+      selectedCategory: '전체', // 필터링을 위해 반드시 필요
       categories: ['전체', '신입', '경력', '인턴', '정규직', '계약직', '프리랜서'],
       currentSort: 'views',
+      scrappedIds: [],
+      currentUserId: null,
       jobs: [
-        { id: 1, company: '토스', title: 'iOS 앱 개발자', dDay: 5, location: '서울 강남', experience: '3년↑', salary: '6,500만~7,000만', views: 8100, date: '2026-04-17', themeColor: '#0050FF', logoText: 'T', skills: ['Swift', 'Combine'] },
-        { id: 2, company: '넷플릭스', title: 'Senior UI Engineer', dDay: 2, location: '서울 중구', experience: '7년↑', salary: '1.2억↑', views: 8900, date: '2026-04-15', themeColor: '#E50914', logoText: 'N', skills: ['Node.js', 'React', 'AWS'] },
-        { id: 3, company: '쿠팡', title: '검색 엔진 개발자', dDay: 14, location: '서울 송파', experience: '5년↑', salary: '1억↑', views: 8800, date: '2026-04-16', themeColor: '#E1251B', logoText: 'C', skills: ['Java', 'Elasticsearch', 'Python'] },
-        { id: 4, company: '현대자동차', title: '자율주행 SW 개발', dDay: 7, location: '의왕', experience: '신입/경력', salary: '3,500만~4,500만', views: 7600, date: '2026-04-14', themeColor: '#002C5F', logoText: 'H', skills: ['C++', 'Python', 'Linux'] },
-        { id: 5, company: 'SK하이닉스', title: 'AI 데이터 분석가', dDay: 3, location: '판교', experience: '2년↑', salary: '6,000만~8,000만', views: 6400, date: '2026-04-13', themeColor: '#F25022', logoText: 'S', skills: ['PyTorch', 'SQL', 'Hadoop'] },
-        { id: 6, company: '네이버', title: '백엔드 개발자', dDay: 4, location: '성남 분당', experience: '3년↑', salary: '5,000만~7,000만', views: 12500, date: '2026-04-07', themeColor: '#03C75A', logoText: 'N', skills: ['Java', 'Spring', 'MySQL'] },
-        { id: 7, company: '카카오', title: '프론트엔드 개발자', dDay: 1, location: '판교', experience: '2년↑', salary: '6,000만~9,000만', views: 9200, date: '2026-04-11', themeColor: '#FEE500', logoText: 'K', skills: ['React', 'TypeScript', 'Next.js'] },
-        { id: 8, company: '삼성전자', title: '반도체 공정 자동화', dDay: 0, location: '수원', experience: '신입', salary: '3,000만~4,000만', views: 9500, date: '2026-04-08', themeColor: '#0747AD', logoText: 'S', skills: ['C#', '.NET', 'PLC'] }
+        { id: 1, company: '토스', title: 'iOS 앱 개발자', dDay: 5, location: '서울 강남', experience: '3년↑', salary: '6,500만~7,000만', views: 8100, date: '2026-04-17', themeColor: '#0050FF', logoText: 'T', skills: ['Swift', 'Combine'], category: '경력' },
+        { id: 2, company: '넷플릭스', title: 'Senior UI Engineer', dDay: 2, location: '서울 중구', experience: '7년↑', salary: '1.2억↑', views: 8900, date: '2026-04-15', themeColor: '#E50914', logoText: 'N', skills: ['Node.js', 'React', 'AWS'], category: '경력' },
+        { id: 3, company: '쿠팡', title: '검색 엔진 개발자', dDay: 14, location: '서울 송파', experience: '5년↑', salary: '1억↑', views: 8800, date: '2026-04-16', themeColor: '#E1251B', logoText: 'C', skills: ['Java', 'Elasticsearch', 'Python'], category: '경력' },
+        { id: 4, company: '현대자동차', title: '자율주행 SW 개발', dDay: 7, location: '의왕', experience: '신입/경력', salary: '3,500만~4,500만', views: 7600, date: '2026-04-14', themeColor: '#002C5F', logoText: 'H', skills: ['C++', 'Python', 'Linux'], category: '신입' },
+        { id: 5, company: 'SK하이닉스', title: 'AI 데이터 분석가', dDay: 3, location: '판교', experience: '2년↑', salary: '6,000만~8,000만', views: 6400, date: '2026-04-13', themeColor: '#F25022', logoText: 'S', skills: ['PyTorch', 'SQL', 'Hadoop'], category: '경력' },
+        { id: 6, company: '네이버', title: '백엔드 개발자', dDay: 4, location: '성남 분당', experience: '3년↑', salary: '5,000만~7,000만', views: 12500, date: '2026-04-07', themeColor: '#03C75A', logoText: 'N', skills: ['Java', 'Spring', 'MySQL'], category: '경력' },
+        { id: 7, company: '카카오', title: '프론트엔드 개발자', dDay: 1, location: '판교', experience: '2년↑', salary: '6,000만~9,000만', views: 9200, date: '2026-04-11', themeColor: '#FEE500', logoText: 'K', skills: ['React', 'TypeScript', 'Next.js'], category: '경력' },
+        { id: 8, company: '삼성전자', title: '반도체 공정 자동화', dDay: 0, location: '수원', experience: '신입', salary: '3,000만~4,000만', views: 9500, date: '2026-04-08', themeColor: '#0747AD', logoText: 'S', skills: ['C#', '.NET', 'PLC'], category: '신입' }
       ]
     }
   },
-  // 💡 스크롤 감지 로직 추가
+  computed: {
+    filteredJobs() {
+      if (!this.jobs || !Array.isArray(this.jobs)) return [];
+      let list = [...this.jobs];
+
+      // 카테고리 필터링
+      if (this.selectedCategory !== '전체') {
+        list = list.filter(job => job.category === this.selectedCategory);
+      }
+
+      // 검색어 필터링
+      if (this.searchQuery) {
+        const q = this.searchQuery.toLowerCase();
+        list = list.filter(job =>
+          (job.title && job.title.toLowerCase().includes(q)) ||
+          (job.company && job.company.toLowerCase().includes(q))
+        );
+      }
+      return list;
+    },
+    sortedJobs() {
+      let list = [...this.filteredJobs];
+
+      if (this.currentSort === 'views') {
+        return list.sort((a, b) => (b.views || 0) - (a.views || 0));
+      }
+      if (this.currentSort === 'latest') {
+        return list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+      }
+      if (this.currentSort === 'remaining') {
+        return list.sort((a, b) => (a.dDay || 0) - (b.dDay || 0));
+      }
+      return list;
+    }
+  },
   mounted() {
-    this.initReveal();
+    this.$nextTick(() => {
+      setTimeout(async () => {
+        try {
+          this.initReveal();
+          await Promise.allSettled([
+            this.fetchCurrentUser(),
+            this.fetchMyScraps()
+          ]);
+        } catch (e) {
+          console.error("Initialization error:", e);
+        }
+      }, 200);
+    });
   },
   methods: {
     initReveal() {
@@ -115,79 +173,77 @@ export default {
           }
         });
       };
+      const observer = new IntersectionObserver(observerCallback, { threshold: 0.1 });
+      const reveals = document.querySelectorAll(".reveal");
 
-      const observer = new IntersectionObserver(observerCallback, {
-        threshold: 0.1,
-      });
-
-      // reveal 클래스가 붙은 모든 요소를 감지
-      document.querySelectorAll(".reveal").forEach((el) => observer.observe(el));
-    }
-  },
-  computed: {
-    filteredItems() {
-      let list = [...this.items];
-
-      // 카테고리 필터링
-      if (this.selectedCategory !== '전체') {
-        list = list.filter(item => item.category === this.selectedCategory);
+      if (reveals.length === 0) {
+        // 요소가 아직 렌더링되지 않았다면 짧은 시간 후 재시도
+        setTimeout(() => this.initReveal(), 200);
+        return;
       }
-      return list;
+      reveals.forEach((el) => observer.observe(el));
     },
-    sortedJobs() {
-      // 1. 원본 데이터 복사
-      let list = Array.isArray(this.jobs) ? [...this.jobs] : [];
-
-      // 2. 검색어 필터링
-      if (this.searchQuery && this.searchQuery.trim() !== '') {
-        const query = this.searchQuery.toLowerCase().trim();
-        list = list.filter(job =>
-          (job.company && job.company.toLowerCase().includes(query)) ||
-          (job.title && job.title.toLowerCase().includes(query)) ||
-          (job.position && job.position.toLowerCase().includes(query))
-        );
-      }
-
-      // 3. 카테고리 필터링
-      if (this.selectedCategory && this.selectedCategory !== '전체') {
-        list = list.filter(job => {
-          return job.job_category === this.selectedCategory || job.category === this.selectedCategory;
+    async fetchCurrentUser() {
+      const token = localStorage.getItem('access_token');
+      if (!token) return;
+      try {
+        const res = await axios.get('http://localhost:8000/auth/me', {
+          headers: { Authorization: `Bearer ${token}` }
         });
-      }
-
-      // 4. 정렬 로직 (요청하신 부분)
-      if (this.currentSort === 'views') {
-        // 인기순: 조회수 높은 순 (내림차순)
-        return list.sort((a, b) => (b.view_count || 0) - (a.view_count || 0));
-      }
-
-      else if (this.currentSort === 'latest') {
-        // 최신순: date가 높을수록(최신일수록) 먼저 보임 (내림차순)
-        return list.sort((a, b) => {
-          const dateA = new Date(a.date || 0);
-          const dateB = new Date(b.date || 0);
-          return dateB - dateA;
+        this.currentUserId = res.data.id;
+      } catch (e) { console.error("User fetch failed", e); }
+    },
+    async fetchMyScraps() {
+      const token = localStorage.getItem('access_token');
+      if (!token) return;
+      try {
+        const res = await axios.get('http://localhost:8000/scraps/', {
+          headers: { Authorization: `Bearer ${token}` }
         });
+        if (res.data && Array.isArray(res.data)) {
+          this.scrappedIds = res.data.map(s =>
+            s.job_id ? s.job_id + '_job' : s.contest_id + '_contest'
+          );
+        }
+      } catch (e) { this.scrappedIds = []; }
+    },
+    async toggleScrap(targetId, type) {
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        alert('로그인 후 이용할 수 있습니다.');
+        return;
       }
 
-      else if (this.currentSort === 'remaining') {
-        // 남은 기간순: dDay 숫자가 작을수록 먼저 보임 (오름차순)
-        return list.sort((a, b) => {
-          // dDay가 없는 데이터는 맨 뒤로 보냄 (9999 설정)
-          const dDayA = (a.dDay !== null && a.dDay !== undefined) ? a.dDay : 9999;
-          const dDayB = (b.dDay !== null && b.dDay !== undefined) ? b.dDay : 9999;
-          return dDayA - dDayB;
-        });
-      }
+      const key = `${targetId}_${type}`;
+      const isScrapped = this.scrappedIds.includes(key);
 
-      else {
-        // 기본값 및 'views' (인기순): 조회수 높은 순 (내림차순)
-        return list.sort((a, b) => {
-          // 문자열일 경우를 대비해 Number로 변환하여 정확히 비교
-          const viewA = Number(a.view_count || 0);
-          const viewB = Number(b.view_count || 0);
-          return viewB - viewA;
-        });
+      try {
+        if (isScrapped) {
+          // 1. 스크랩 취소 로직
+          const res = await axios.get('http://localhost:8000/scraps/', {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+
+          if (res.data && Array.isArray(res.data)) {
+            // 채용 공고(job)이므로 job_id로 비교해서 찾음
+            const scrap = res.data.find(s => s.job_id === targetId);
+            if (scrap) {
+              await axios.delete(`http://localhost:8000/scraps/${scrap.id}`, {
+                headers: { Authorization: `Bearer ${token}` }
+              });
+              this.scrappedIds = this.scrappedIds.filter(id => id !== key);
+            }
+          }
+        } else {
+          // 2. 스크랩 추가 로직
+          await axios.post('http://localhost:8000/scraps/',
+            { scrap_type: type, target_id: targetId },
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          this.scrappedIds = [...this.scrappedIds, key];
+        }
+      } catch (e) {
+        console.error("스크랩 처리 중 에러:", e);
       }
     }
   }
@@ -195,31 +251,24 @@ export default {
 </script>
 
 <style scoped>
-/* 보네주신 스타일 그대로 유지하고 .company-row만 추가 */
 .job-container {
   max-width: 1440px;
   margin: 0 auto;
   padding: 60px 40px;
-  background-color: transparent;
   font-family: 'Pretendard', sans-serif;
 }
 
-/* 1. 필터 컨테이너를 세로 정렬로 변경 */
 .filter-wrapper {
   display: flex;
   flex-direction: column;
-  /* 요소를 위아래로 배치 */
   gap: 20px;
-  /* 검색창줄과 카테고리줄 사이 간격 */
-  background: transparent;
-  outline: none;
   padding: 25px;
   border-radius: 15px;
+  background: white;
   box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
   margin-bottom: 20px;
 }
 
-/* 2. 검색창과 정렬 옵션을 가로로 배치 */
 .filter-top-row {
   display: flex;
   justify-content: space-between;
@@ -228,17 +277,15 @@ export default {
   gap: 20px;
 }
 
-/* 3. 검색창 너비 조정 (정렬 옵션 공간 확보) */
 .search-input {
   border: none;
   background: #f2f0ed;
   padding: 12px 20px;
   border-radius: 12px;
-  width: 500px;
+  width: 400px;
   outline: none;
 }
 
-/* 5. 정렬 옵션 텍스트 줄바꿈 방지 */
 .sort-options {
   white-space: nowrap;
   font-size: 14px;
@@ -305,13 +352,6 @@ export default {
   color: #ccc;
 }
 
-.main-info-section {
-  display: flex;
-  flex-direction: column;
-  margin-bottom: 25px;
-}
-
-/* 💡 기업명 옆에 로고를 나란히 놓기 위한 설정 */
 .company-row {
   display: flex;
   align-items: center;
@@ -323,29 +363,19 @@ export default {
   font-size: 26px;
   font-weight: 800;
   color: #1a1a1a;
-  letter-spacing: -0.5px;
-}
-
-.title-with-logo {
-  display: flex;
-  align-items: center;
-  margin-bottom: 12px;
 }
 
 .job-title {
   font-size: 19px;
   font-weight: 700;
   color: #5d4037;
-  line-height: 1.2;
+  margin-bottom: 12px;
 }
 
-/* 4. 카테고리 버튼 정렬 */
 .category-row {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  justify-content: flex-start;
-  /* 왼쪽부터 정렬 */
 }
 
 .tag-btn {
@@ -356,20 +386,13 @@ export default {
   color: #888;
   font-size: 13px;
   cursor: pointer;
-  transition: 0.2s;
 }
 
 .tag-btn.active {
   background: #5d4037;
   color: white;
-  border-color: #5d4037;
 }
 
-.tag-btn:hover {
-  background: #e5e0d8;
-}
-
-/* 로고 박스 크기와 스타일 유지 */
 .company-logo-small {
   width: 32px;
   height: 32px;
@@ -377,7 +400,6 @@ export default {
   display: flex;
   align-items: center;
   justify-content: center;
-  flex-shrink: 0;
 }
 
 .logo-text-small {
@@ -386,25 +408,20 @@ export default {
   font-weight: 800;
 }
 
-.skills-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
 .skill-badge {
   font-size: 12px;
   color: #a68b6a;
-  font-weight: 600;
   background: #fdfaf7;
   padding: 2px 8px;
   border-radius: 4px;
+  margin-right: 5px;
 }
 
 .card-footer {
   display: flex;
   gap: 30px;
   padding-top: 20px;
+  margin-top: 20px;
   border-top: 1px solid #f5f5f5;
 }
 
@@ -416,21 +433,12 @@ export default {
 .label {
   font-size: 11px;
   color: #bbb;
-  margin-bottom: 4px;
 }
 
 .value {
   font-size: 14px;
   color: #555;
   font-weight: 600;
-}
-
-.salary {
-  color: #5d4037;
-}
-
-.card-action {
-  padding: 0 35px 35px 35px;
 }
 
 .apply-btn {
@@ -442,7 +450,6 @@ export default {
   color: #5d4037;
   font-weight: 700;
   cursor: pointer;
-  transition: 0.3s;
 }
 
 .apply-btn:hover {
@@ -450,38 +457,56 @@ export default {
   color: white;
 }
 
-/* 💡 애니메이션 기본 상태: 투명하고 아래로 2rem 내려가 있음 */
+/* 배경과 테두리를 없앤 스크랩 버튼 */
+.scrap-btn {
+  background: none;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease;
+  margin-right: auto;
+  /* 기존처럼 왼쪽 정렬 유지 */
+}
+
+/* 호버 시 살짝 커지는 효과 */
+.scrap-btn:hover {
+  transform: scale(1.1);
+}
+
+/* 북마크 아이콘 기본 스타일 */
+.bookmark-icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #ccc;
+  stroke-width: 2;
+  transition: all 0.3s ease;
+}
+
+/* 스크랩 활성화 상태 */
+.scrapped .bookmark-icon {
+  fill: #5d4037;
+  stroke: #5d4037;
+}
+
+/* 호버 시 테두리 색상 변경 */
+.scrap-btn:hover .bookmark-icon {
+  stroke: #5d4037;
+}
+
+/* 애니메이션 */
 .reveal {
   opacity: 0;
   transform: translateY(2rem);
-  filter: blur(8px);
   transition: all 0.9s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/* 💡 HomeView.vue와 동일한 애니메이션 방식 적용 */
 .reveal.is-visible {
-  animation: fadeInUp 0.9s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-  animation-delay: calc(var(--index, 0) * 80ms);
-  /* 순차적 등장 */
-}
-
-@keyframes fadeInUp {
-  from {
-    opacity: 0;
-    transform: translateY(2rem);
-    filter: blur(8px);
-  }
-
-  to {
-    opacity: 1;
-    transform: translateY(0);
-    filter: blur(0);
-  }
-}
-
-@media (max-width: 900px) {
-  .job-grid {
-    grid-template-columns: 1fr;
-  }
+  opacity: 1;
+  transform: translateY(0);
 }
 </style>

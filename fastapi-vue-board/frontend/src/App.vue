@@ -20,10 +20,10 @@
           <div class="link-column">
             <h3>서비스</h3>
             <ul>
-              <li><a href="#">게시판</a></li>
-              <li><a href="#">채용 공고</a></li>
-              <li><a href="#">공모전</a></li>
-              <li><a href="#">커뮤니티</a></li>
+              <li><a href="/posts">게시글</a></li>
+              <li><a href="/jobs">채용 공고</a></li>
+              <li><a href="/contests">공모전</a></li>
+              <li><a href="/community">커뮤니티</a></li>
             </ul>
           </div>
           <div class="link-column">
