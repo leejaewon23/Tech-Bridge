@@ -11,7 +11,7 @@ class PostBase(BaseModel):
 
 # 1. 생성할 때 받는 데이터
 class PostCreate(PostBase):
-    pass
+    author_id: int  # 나중에는 토큰에서 가져오게 수정하는 것이 좋습니다.
 
 # 2. 수정할 때 받는 데이터 (모든 필드가 선택적)
 class PostUpdate(BaseModel):
