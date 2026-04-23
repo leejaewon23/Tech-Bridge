@@ -11,7 +11,7 @@
         </RouterLink>
 
         <nav class="nav-links" aria-label="주요 메뉴">
-          <RouterLink to="/posts" class="nav-link">게시글</RouterLink>
+          <RouterLink to="/posts" class="nav-link">게시판</RouterLink>
           <RouterLink to="/jobs" class="nav-link">채용 공고</RouterLink>
           <RouterLink to="/contests" class="nav-link">공모전</RouterLink>
           <RouterLink to="/community" class="nav-link">커뮤니티</RouterLink>
@@ -19,12 +19,16 @@
       </div>
 
       <div class="navbar-right">
-        <button class="icon-btn" aria-label="검색">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-            <circle cx="11" cy="11" r="8" />
-            <path d="m21 21-4.35-4.35" />
-          </svg>
-        </button>
+        <div class="search-bar" :class="{ 'search-active': isSearchOpen }">
+          <input type="text" class="search-input" placeholder="검색어를 입력하세요" v-model="searchQuery"
+            @keyup.enter="handleSearch" ref="searchInputRef" />
+          <button class="icon-btn" @click="toggleSearch" aria-label="검색">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+              <circle cx="11" cy="11" r="8" />
+              <path d="m21 21-4.35-4.35" />
+            </svg>
+          </button>
+        </div>
 
         <template v-if="!authStore.isLoggedIn">
           <RouterLink to="/login" class="btn-ghost">로그인</RouterLink>
@@ -73,6 +77,34 @@ const router = useRouter()
 const dropdownOpen = ref(false)
 const menuRef = ref(null)
 
+// [추가] 검색 관련 상태
+const isSearchOpen = ref(false)
+const searchQuery = ref('')
+const searchInputRef = ref(null)
+
+// [추가] 검색창 토글 및 자동 포커스
+async function toggleSearch() {
+  isSearchOpen.value = !isSearchOpen.value
+  if (isSearchOpen.value) {
+    await nextTick()
+    searchInputRef.value?.focus()
+  }
+}
+
+// [추가] 검색 실행 로직
+function handleSearch() {
+  if (!searchQuery.value.trim()) return
+
+  router.push({
+    path: '/', // 혹은 전체 검색 페이지
+    query: { search: searchQuery.value }
+  })
+
+  // 검색 후 검색창 닫기 및 초기화 (선택사항)
+  isSearchOpen.value = false
+  searchQuery.value = ''
+}
+
 function toggleDropdown() {
   dropdownOpen.value = !dropdownOpen.value
 }
@@ -86,6 +118,10 @@ function handleLogout() {
 function onClickOutside(event) {
   if (menuRef.value && !menuRef.value.contains(event.target)) {
     dropdownOpen.value = false
+  }
+  const searchBar = document.querySelector('.search-bar')
+  if (searchBar && !searchBar.contains(event.target) && isSearchOpen.value) {
+    isSearchOpen.value = false
   }
 }
 
@@ -131,7 +167,6 @@ onUnmounted(() => {
 .nav-link,
 .btn-primary,
 .btn-ghost,
-.icon-btn,
 .user-menu {
   display: flex;
   align-items: center;
@@ -210,10 +245,13 @@ onUnmounted(() => {
 
 .icon-btn {
   justify-content: center;
+  display: flex;
+  align-items: center;
   width: 2.8rem;
   height: 2.8rem;
   border: 0;
   border-radius: 999px;
+  flex-shrink: 0;
   background: rgba(255, 255, 255, 0.48);
   color: #5d4a38;
   cursor: pointer;
@@ -283,6 +321,54 @@ onUnmounted(() => {
   color: #5d4a38;
   font-size: 0.88rem;
   font-weight: 700;
+}
+
+/* [추가] 검색바 컨테이너 */
+.search-bar {
+  display: flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.48);
+  border-radius: 999px;
+  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  overflow: hidden;
+  width: 2.8rem; /* 초기 상태는 버튼 크기만큼 */
+}
+
+/* [추가] 검색 활성화 시 너비 확장 */
+.search-bar.search-active {
+  width: 15rem; /* 확장될 너비 */
+  background: rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 12px rgba(76, 56, 41, 0.1);
+  padding-left: 0.8rem;
+}
+
+/* [추가] 입력 필드 스타일 */
+.search-input {
+  width: 0;
+  border: none;
+  background: transparent;
+  outline: none;
+  font-size: 0.9rem;
+  font-weight: 500;
+  color: var(--color-ink);
+  transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.search-active .search-input {
+  width: 100%;
+  margin-right: 0.5rem;
+}
+
+
+/* 모바일 대응: 검색 활성화 시 다른 요소 숨김 (선택 사항) */
+@media (max-width: 640px) {
+  .search-active {
+    position: absolute;
+    right: 1rem;
+    left: 1rem;
+    width: auto !important;
+    z-index: 50;
+  }
 }
 
 .dropdown {
