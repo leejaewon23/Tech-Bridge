@@ -35,7 +35,7 @@
     </div>
 
     <div class="post-list">
-      <div v-for="(post, index) in sortedPosts" :key="post.id" class="post-item card reveal" @click="viewPost(post.id)">
+      <div v-for="(post, index) in sortedPosts" :key="post.id" class="post-item card" @click="viewPost(post.id)">
 
         <div class="post-id-section">
           <span class="post-number">{{ post.id }}</span>

@@ -18,7 +18,7 @@
           <span class="divider">|</span>
           <span :class="{ active: currentSort === 'latest' }" @click="currentSort = 'latest'">최신순</span>
           <span class="divider">|</span>
-          <span :class="{ active: currentSort === 'remaining' }" @click="currentSort = 'remaining'">남은 기간순</span>
+          <span :class="{ active: currentSort === 'remaining' }" @click="currentSort = 'remaining'">마감순</span>
         </div>
       </div>
 
@@ -31,7 +31,7 @@
     </div>
 
     <div class="job-grid">
-      <div v-for="(job, index) in sortedJobs" :key="job.id" class="job-card card reveal"
+      <div v-for="(job, index) in sortedJobs" :key="job.id" class="job-card card"
         :style="{ '--index': index + 2 }">
         <div class="card-body">
           <div class="card-top-status">
@@ -116,36 +116,33 @@ export default {
   },
   computed: {
     filteredJobs() {
+      // 1. 기본 데이터가 없으면 빈 배열 반환
       if (!this.jobs || !Array.isArray(this.jobs)) return [];
-      let list = [...this.jobs];
 
-      // 카테고리 필터링
-      if (this.selectedCategory !== '전체') {
-        list = list.filter(job => job.category === this.selectedCategory);
-      }
+      // 2. 검색어와 선택된 카테고리를 가져옴 (trim으로 공백 제거)
+      const query = this.searchQuery ? this.searchQuery.toLowerCase().trim() : '';
+      const category = this.selectedCategory;
 
-      // 검색어 필터링
-      if (this.searchQuery) {
-        const q = this.searchQuery.toLowerCase();
-        list = list.filter(job =>
-          (job.title && job.title.toLowerCase().includes(q)) ||
-          (job.company && job.company.toLowerCase().includes(q))
-        );
-      }
-      return list;
+      // 3. 필터링 로직 하나로 통합
+      return this.jobs.filter(job => {
+        // 카테고리 조건: '전체'거나 데이터의 category와 일치해야 함
+        const matchCategory = (category === '전체') || (job.category === category);
+
+        // 검색어 조건: 제목이나 회사명에 포함되어야 함
+        const matchQuery = !query ||
+          (job.title && job.title.toLowerCase().includes(query)) ||
+          (job.company && job.company.toLowerCase().includes(query));
+
+        // 두 조건을 모두 만족해야 화면에 표시됨
+        return matchCategory && matchQuery;
+      });
     },
+    // sortedJobs는 수정된 filteredJobs를 기반으로 정렬만 수행
     sortedJobs() {
-      let list = [...this.filteredJobs];
-
-      if (this.currentSort === 'views') {
-        return list.sort((a, b) => (b.views || 0) - (a.views || 0));
-      }
-      if (this.currentSort === 'latest') {
-        return list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-      }
-      if (this.currentSort === 'remaining') {
-        return list.sort((a, b) => (a.dDay || 0) - (b.dDay || 0));
-      }
+      const list = [...this.filteredJobs];
+      if (this.currentSort === 'views') return list.sort((a, b) => (b.views || 0) - (a.views || 0));
+      if (this.currentSort === 'latest') return list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+      if (this.currentSort === 'remaining') return list.sort((a, b) => (a.dDay || 0) - (b.dDay || 0));
       return list;
     }
   },
@@ -319,6 +316,21 @@ export default {
   background: white;
   border-radius: 28px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.03);
+  /* 부드러운 변화를 위해 반드시 필요 (0.3초 동안 부드럽게) */
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  
+  /* 마우스 커서 모양 변경 */
+  cursor: pointer;
+}
+.card:hover {
+  /* 1.03배로 살짝 확대 (너무 크면 옆 카드와 겹치니 적당하게) */
+  transform: translateY(-8px) scale(1.03); 
+  
+  /* 그림자를 더 진하게 해서 붕 떠 있는 느낌 주기 */
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.12);
+  
+  /* 선택되었다는 느낌을 주기 위해 테두리 색상 강조 (선택 사항) */
+  border-color: #5d4037;
 }
 
 .card-body {

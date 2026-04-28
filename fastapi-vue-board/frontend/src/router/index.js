@@ -10,41 +10,12 @@ import { useAuthStore } from '../stores/auth'
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
   routes: [
-    {
-      path: '/',
-      name: 'home',
-      component: HomeView,
-    },
-    {
-    // 2. 브라우저 주소창에 /jobs라고 쳤을 때 나올 경로를 설정합니다.
-    path: '/jobs',
-    name: 'jobs',
-    component: JobListView,
-    },
-    // 공모전
-    {
-      path: '/contests',
-      name: 'contests',
-      component: ContestListView,
-    },
-    // 게시글
-    {
-      path: '/posts',
-      name: 'posts',
-      component: PostView,
-    },
-    //게시글 작성
-    {
-      path : '/posts/create',
-      name : 'post-create',
-      component : PostCreateView,
-    }
-    ,
-    {
-      path : '/community',
-      name : 'community',
-      component : CommunityView,
-    },
+    { path: '/', name: 'home', component: HomeView },
+    { path: '/jobs', name: 'jobs', component: JobListView },
+    { path: '/contests', name: 'contests', component: ContestListView },
+    { path: '/posts', name: 'posts', component: PostView },
+    { path: '/posts/create', name: 'post-create', component: PostCreateView, meta: { requiresAuth: true } }, // 글쓰기는 로그인이 필요하겠죠?
+    { path: '/community', name: 'community', component: CommunityView },
     {
       path: '/login',
       name: 'login',
@@ -64,10 +35,17 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
-      path: '/posts/:id', // :id 가 있어야 특정 번호의 글을 불러올 수 있습니다.
+      path: '/posts/:id',
       name: 'PostDetail',
-      component: () => import('../views/PostDetailView.vue') // 파일 경로에 맞게 수정
-    }
+      component: () => import('../views/PostDetailView.vue')
+    },
+    // ... 상단 import 생략
+    {
+      path: '/faq',
+      name: 'faq',
+      // 위에서 만든 파일을 연결합니다
+      component: () => import('../views/AiChatView.vue')
+    },
   ],
 })
 

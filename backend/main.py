@@ -20,9 +20,5 @@ app.include_router(post.router)
 
 
 @app.get("/")
-def health_check():
-    return {"status": "ok"}
-
-@app.get("/")
 def read_root():
-    return {"message": "서버가 정상적으로 켜졌습니다!"}
+    return {"message": "서버가 정상적으로 켜졌습니다!", "status": "ok"}

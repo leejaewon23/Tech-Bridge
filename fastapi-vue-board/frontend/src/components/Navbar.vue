@@ -19,6 +19,7 @@
       </div>
 
       <div class="navbar-right">
+        <!-- 검색바 (기존 유지) -->
         <div class="search-bar" :class="{ 'search-active': isSearchOpen }">
           <input type="text" class="search-input" placeholder="검색어를 입력하세요" v-model="searchQuery"
             @keyup.enter="handleSearch" ref="searchInputRef" />
@@ -44,6 +45,96 @@
         </template>
 
         <template v-else>
+
+          <!-- ★ 알림 벨 (검색 버튼과 프로필 사이) -->
+          <div class="notif-wrap" ref="notifRef">
+            <button class="icon-btn notif-btn" @click="toggleNotif" aria-label="알림">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                   stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+              </svg>
+              <span v-if="notifStore.hasUnread" class="notif-badge">
+                {{ notifStore.unreadCount > 99 ? '99+' : notifStore.unreadCount }}
+              </span>
+            </button>
+
+            <Transition name="dropdown-fade">
+              <div v-if="notifOpen" class="dropdown notif-panel">
+
+                <!-- 헤더 -->
+                <div class="notif-header">
+                  <span class="notif-title">알림</span>
+                  <button v-if="notifStore.hasUnread" class="notif-read-all" @click="notifStore.markAllAsRead()">
+                    모두 읽음
+                  </button>
+                </div>
+
+                <!-- 로딩 -->
+                <div v-if="notifStore.loading" class="notif-state">
+                  <span class="dot"/><span class="dot"/><span class="dot"/>
+                </div>
+
+                <!-- 비어 있음 -->
+                <div v-else-if="!notifStore.notifications.length" class="notif-state">
+                  <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       stroke-width="1.5" stroke-linecap="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                  </svg>
+                  <p>새 알림이 없습니다</p>
+                </div>
+
+                <!-- 알림 목록 -->
+                <!-- shape: { id, actor_name, type, message, related_type, related_id, is_read, created_at } -->
+                <ul v-else class="notif-list">
+                  <li
+                    v-for="n in notifStore.notifications"
+                    :key="n.id"
+                    class="notif-item"
+                    :class="{ 'notif-unread': !n.is_read }"
+                    @click="handleNotifClick(n)"
+                  >
+                    <!-- 타입 아이콘 (model의 5종 타입 모두 처리) -->
+                    <div class="notif-icon" :class="`ntype-${n.type}`">
+                      <svg v-if="n.type === 'post_like' || n.type === 'community_like'"
+                           width="13" height="13" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/>
+                      </svg>
+                      <svg v-else-if="n.type === 'post_comment' || n.type === 'community_comment'"
+                           width="13" height="13" viewBox="0 0 24 24" fill="none"
+                           stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+                      </svg>
+                      <svg v-else-if="n.type === 'chat'"
+                           width="13" height="13" viewBox="0 0 24 24" fill="none"
+                           stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>
+                      </svg>
+                      <svg v-else width="13" height="13" viewBox="0 0 24 24" fill="none"
+                           stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <line x1="12" y1="8" x2="12" y2="12"/>
+                        <line x1="12" y1="16" x2="12.01" y2="16"/>
+                      </svg>
+                    </div>
+
+                    <!-- 내용 -->
+                    <div class="notif-body">
+                      <p class="notif-msg">{{ n.message }}</p>
+                      <span class="notif-time">{{ timeAgo(n.created_at) }}</span>
+                    </div>
+
+                    <!-- 읽지 않음 점 -->
+                    <span v-if="!n.is_read" class="unread-dot" />
+                  </li>
+                </ul>
+
+              </div>
+            </Transition>
+          </div>
+          <!-- ★ 알림 벨 끝 -->
+
           <div class="user-menu" @click="toggleDropdown" ref="menuRef">
             <div class="user-avatar">
               {{ authStore.user?.username?.[0] ?? '유' }}
@@ -61,6 +152,7 @@
               <button class="dropdown-item danger" @click="handleLogout">로그아웃</button>
             </div>
           </div>
+
         </template>
       </div>
     </div>
@@ -68,21 +160,33 @@
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref, nextTick } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
+import { useNotificationStore } from '@/stores/NotificationStore'  // ★ 추가
 
-const authStore = useAuthStore()
-const router = useRouter()
+const authStore  = useAuthStore()
+const notifStore = useNotificationStore()                           // ★ 추가
+const router     = useRouter()
+
+// ── 프로필 드롭다운 (기존)
 const dropdownOpen = ref(false)
-const menuRef = ref(null)
+const menuRef      = ref(null)
 
-// [추가] 검색 관련 상태
-const isSearchOpen = ref(false)
-const searchQuery = ref('')
+function toggleDropdown() { dropdownOpen.value = !dropdownOpen.value }
+
+function handleLogout() {
+  notifStore.disconnectWs()   // ★ WebSocket 연결 종료
+  authStore.logout()
+  dropdownOpen.value = false
+  router.push('/')
+}
+
+// ── 검색 (기존, nextTick import 추가)
+const isSearchOpen   = ref(false)
+const searchQuery    = ref('')
 const searchInputRef = ref(null)
 
-// [추가] 검색창 토글 및 자동 포커스
 async function toggleSearch() {
   isSearchOpen.value = !isSearchOpen.value
   if (isSearchOpen.value) {
@@ -91,30 +195,48 @@ async function toggleSearch() {
   }
 }
 
-// [추가] 검색 실행 로직
 function handleSearch() {
   if (!searchQuery.value.trim()) return
-
-  router.push({
-    path: '/', // 혹은 전체 검색 페이지
-    query: { search: searchQuery.value }
-  })
-
-  // 검색 후 검색창 닫기 및 초기화 (선택사항)
+  router.push({ path: '/', query: { search: searchQuery.value } })
   isSearchOpen.value = false
-  searchQuery.value = ''
+  searchQuery.value  = ''
 }
 
-function toggleDropdown() {
-  dropdownOpen.value = !dropdownOpen.value
+// ── 알림 (★ 신규)
+const notifOpen = ref(false)
+const notifRef  = ref(null)
+
+function toggleNotif() {
+  notifOpen.value = !notifOpen.value
+  if (notifOpen.value && !notifStore.notifications.length) {
+    notifStore.fetchNotifications()
+  }
 }
 
-function handleLogout() {
-  authStore.logout()
-  dropdownOpen.value = false
-  router.push('/')
+// related_type: 'post' | 'community' | 'chat_room'  (백엔드 모델 기준)
+function handleNotifClick(n) {
+  if (!n.is_read) notifStore.markAsRead(n.id)
+  const pathMap = {
+    post:      `/posts/${n.related_id}`,
+    community: `/community/${n.related_id}`,
+    chat_room: `/chat/${n.related_id}`,
+  }
+  const path = n.related_id && pathMap[n.related_type]
+  if (path) { router.push(path); notifOpen.value = false }
 }
 
+function timeAgo(isoStr) {
+  if (!isoStr) return ''
+  const diff = Date.now() - new Date(isoStr).getTime()
+  const m = Math.floor(diff / 60000)
+  if (m < 1)  return '방금 전'
+  if (m < 60) return `${m}분 전`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}시간 전`
+  return `${Math.floor(h / 24)}일 전`
+}
+
+// ── 바깥 클릭 닫기 (기존 + 알림 패널 추가)
 function onClickOutside(event) {
   if (menuRef.value && !menuRef.value.contains(event.target)) {
     dropdownOpen.value = false
@@ -123,11 +245,19 @@ function onClickOutside(event) {
   if (searchBar && !searchBar.contains(event.target) && isSearchOpen.value) {
     isSearchOpen.value = false
   }
+  // ★ 알림 패널 닫기
+  if (notifRef.value && !notifRef.value.contains(event.target)) {
+    notifOpen.value = false
+  }
 }
 
 onMounted(() => {
   document.addEventListener('click', onClickOutside)
   authStore.fetchMe()
+
+  // ★ 로그인 상태면 WebSocket 연결 (토큰 키 이름은 authStore에 맞게 수정)
+  const token = authStore.accessToken
+  if (token) notifStore.connectWs(token)
 })
 
 onUnmounted(() => {
@@ -136,6 +266,9 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+/* ════════════════════════════════════
+   기존 스타일 전체 유지
+════════════════════════════════════ */
 .navbar-wrap {
   position: sticky;
   top: 0;
@@ -172,20 +305,9 @@ onUnmounted(() => {
   align-items: center;
 }
 
-.navbar-left,
-.logo {
-  gap: 0.9rem;
-}
-
-.nav-links {
-  gap: 0.3rem;
-  flex-wrap: wrap;
-}
-
-.logo {
-  text-decoration: none;
-  color: var(--color-ink);
-}
+.navbar-left, .logo { gap: 0.9rem; }
+.nav-links { gap: 0.3rem; flex-wrap: wrap; }
+.logo { text-decoration: none; color: var(--color-ink); }
 
 .logo-mark {
   display: inline-flex;
@@ -203,26 +325,14 @@ onUnmounted(() => {
   box-shadow: 0 16px 30px -24px rgba(131, 93, 67, 0.85);
 }
 
-.logo-copy strong,
-.user-copy strong {
-  display: block;
-  font-size: 0.95rem;
-  font-weight: 700;
-}
-
-.logo-copy small,
-.user-copy small {
-  color: var(--color-muted);
-  font-size: 0.78rem;
-}
+.logo-copy strong, .user-copy strong { display: block; font-size: 0.95rem; font-weight: 700; }
+.logo-copy small,  .user-copy small  { color: var(--color-muted); font-size: 0.78rem; }
 
 .nav-link,
 .btn-ghost,
 .btn-primary,
 .icon-btn,
-.user-menu {
-  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-}
+.user-menu { transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
 
 .nav-link {
   padding: 0.72rem 0.95rem;
@@ -232,16 +342,13 @@ onUnmounted(() => {
   font-weight: 600;
   text-decoration: none;
 }
-
 .nav-link:hover,
 .nav-link.router-link-active {
   background: rgba(196, 142, 102, 0.12);
   color: var(--color-ink);
 }
 
-.navbar-right {
-  gap: 0.55rem;
-}
+.navbar-right { gap: 0.55rem; }
 
 .icon-btn {
   justify-content: center;
@@ -267,18 +374,13 @@ onUnmounted(() => {
   font-weight: 600;
   text-decoration: none;
 }
-
-.btn-ghost {
-  color: var(--color-ink);
-}
-
+.btn-ghost { color: var(--color-ink); }
 .btn-primary {
   gap: 0.6rem;
   color: #fff8f2;
   background: linear-gradient(135deg, #2f2722, #7e5a41);
   box-shadow: 0 18px 40px -24px rgba(126, 90, 65, 0.78);
 }
-
 .btn-icon {
   display: inline-flex;
   align-items: center;
@@ -289,17 +391,9 @@ onUnmounted(() => {
   background: rgba(255, 248, 242, 0.14);
 }
 
-.icon-btn:hover,
-.btn-ghost:hover,
-.btn-primary:hover,
-.user-menu:hover {
-  transform: translateY(-1px) scale(1.01);
-}
-
-.icon-btn:active,
-.btn-primary:active {
-  transform: scale(0.98);
-}
+.icon-btn:hover, .btn-ghost:hover,
+.btn-primary:hover, .user-menu:hover { transform: translateY(-1px) scale(1.01); }
+.icon-btn:active, .btn-primary:active { transform: scale(0.98); }
 
 .user-menu {
   position: relative;
@@ -323,7 +417,6 @@ onUnmounted(() => {
   font-weight: 700;
 }
 
-/* [추가] 검색바 컨테이너 */
 .search-bar {
   display: flex;
   align-items: center;
@@ -331,18 +424,14 @@ onUnmounted(() => {
   border-radius: 999px;
   transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
   overflow: hidden;
-  width: 2.8rem; /* 초기 상태는 버튼 크기만큼 */
+  width: 2.8rem;
 }
-
-/* [추가] 검색 활성화 시 너비 확장 */
 .search-bar.search-active {
-  width: 15rem; /* 확장될 너비 */
+  width: 15rem;
   background: rgba(255, 255, 255, 0.85);
   box-shadow: 0 4px 12px rgba(76, 56, 41, 0.1);
   padding-left: 0.8rem;
 }
-
-/* [추가] 입력 필드 스타일 */
 .search-input {
   width: 0;
   border: none;
@@ -353,23 +442,7 @@ onUnmounted(() => {
   color: var(--color-ink);
   transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
-
-.search-active .search-input {
-  width: 100%;
-  margin-right: 0.5rem;
-}
-
-
-/* 모바일 대응: 검색 활성화 시 다른 요소 숨김 (선택 사항) */
-@media (max-width: 640px) {
-  .search-active {
-    position: absolute;
-    right: 1rem;
-    left: 1rem;
-    width: auto !important;
-    z-index: 50;
-  }
-}
+.search-active .search-input { width: 100%; margin-right: 0.5rem; }
 
 .dropdown {
   position: absolute;
@@ -382,7 +455,6 @@ onUnmounted(() => {
   background: rgba(255, 251, 246, 0.94);
   box-shadow: 0 28px 60px -34px rgba(76, 56, 41, 0.34);
 }
-
 .dropdown-item {
   width: 100%;
   display: flex;
@@ -397,47 +469,144 @@ onUnmounted(() => {
   text-decoration: none;
   cursor: pointer;
 }
+.dropdown-item:hover { background: rgba(196, 142, 102, 0.12); }
+.danger { color: #a8563f; }
 
-.dropdown-item:hover {
-  background: rgba(196, 142, 102, 0.12);
+/* ════════════════════════════════════
+   ★ 알림 (신규 추가)
+════════════════════════════════════ */
+.notif-wrap {
+  position: relative;
+  display: inline-flex;
 }
 
-.danger {
-  color: #a8563f;
+/* 벨 버튼: 기존 .icon-btn에 배지 추가 */
+.notif-btn { position: relative; }
+
+.notif-badge {
+  position: absolute;
+  top: -3px; right: -3px;
+  min-width: 15px; height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  background: #c0392b;
+  color: #fff;
+  font-size: 9px; font-weight: 700;
+  display: flex; align-items: center; justify-content: center;
+  border: 2px solid rgba(255, 251, 246, 0.9); /* navbar 배경색에 맞춤 */
+  line-height: 1;
+  pointer-events: none;
 }
 
+/* 알림 패널: 기존 .dropdown 스타일 계승, 폭만 확장 */
+.notif-panel {
+  min-width: 300px;
+  max-height: 420px;
+  padding: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.notif-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 0.9rem 0.65rem;
+  border-bottom: 1px solid rgba(196, 142, 102, 0.15);
+  flex-shrink: 0;
+}
+.notif-title { font-size: 0.92rem; font-weight: 700; color: var(--color-ink); }
+.notif-read-all {
+  font-size: 0.78rem; font-weight: 600;
+  color: #835d43;
+  background: none; border: none; cursor: pointer; padding: 0;
+  transition: color 0.2s;
+}
+.notif-read-all:hover { color: #312821; }
+
+.notif-state {
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 8px; padding: 2rem 1rem;
+  color: var(--color-muted); font-size: 0.85rem;
+}
+.notif-state svg { opacity: 0.4; }
+
+.dot {
+  display: inline-block;
+  width: 6px; height: 6px; border-radius: 50%;
+  background: rgba(196, 142, 102, 0.5);
+  animation: blink 1.2s infinite;
+}
+.dot:nth-child(2) { animation-delay: .2s; }
+.dot:nth-child(3) { animation-delay: .4s; }
+@keyframes blink { 0%,80%,100%{opacity:.2} 40%{opacity:1} }
+
+.notif-list {
+  list-style: none; margin: 0; padding: 0.3rem;
+  overflow-y: auto; flex: 1;
+}
+.notif-list::-webkit-scrollbar { width: 4px; }
+.notif-list::-webkit-scrollbar-thumb {
+  background: rgba(196, 142, 102, 0.2); border-radius: 2px;
+}
+
+.notif-item {
+  position: relative;
+  display: flex; align-items: flex-start; gap: 0.6rem;
+  padding: 0.7rem 0.8rem;
+  border-radius: 0.95rem;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+.notif-item:hover { background: rgba(196, 142, 102, 0.1); }
+.notif-item.notif-unread { background: rgba(196, 142, 102, 0.07); }
+.notif-item.notif-unread:hover { background: rgba(196, 142, 102, 0.14); }
+
+.notif-icon {
+  width: 28px; height: 28px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0; margin-top: 1px;
+}
+.ntype-post_like,
+.ntype-community_like    { background: rgba(192, 57, 43, 0.12); color: #a83226; }
+.ntype-post_comment,
+.ntype-community_comment { background: rgba(131, 93, 67, 0.12); color: #5d4a38; }
+.ntype-chat              { background: rgba(39, 174, 96, 0.12);  color: #1e8449; }
+
+.notif-body { flex: 1; min-width: 0; }
+.notif-msg {
+  font-size: 0.85rem; font-weight: 600;
+  color: var(--color-ink); line-height: 1.45;
+  margin: 0 0 2px; word-break: keep-all;
+}
+.notif-time { font-size: 0.75rem; color: var(--color-muted); }
+
+.unread-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  background: #835d43; flex-shrink: 0; align-self: center;
+}
+
+/* 드롭다운 트랜지션 */
+.dropdown-fade-enter-active { transition: opacity .15s, transform .15s; }
+.dropdown-fade-leave-active { transition: opacity .10s, transform .10s; }
+.dropdown-fade-enter-from,
+.dropdown-fade-leave-to { opacity: 0; transform: translateY(-6px); }
+
+/* ── 반응형 (기존 유지) */
 @media (max-width: 900px) {
-  .navbar-shell {
-    flex-direction: column;
-    align-items: stretch;
-    border-radius: 2rem;
-  }
-
-  .navbar-left,
-  .navbar-right {
-    justify-content: space-between;
-  }
-
-  .nav-links {
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    padding-bottom: 0.15rem;
-  }
+  .navbar-shell { flex-direction: column; align-items: stretch; border-radius: 2rem; }
+  .navbar-left, .navbar-right { justify-content: space-between; }
+  .nav-links { overflow-x: auto; flex-wrap: nowrap; padding-bottom: 0.15rem; }
 }
-
 @media (max-width: 640px) {
-  .navbar-shell {
-    width: min(100% - 24px, 1200px);
-    padding: 0.85rem;
-  }
-
-  .logo-copy small,
-  .user-copy small {
-    display: none;
-  }
-
-  .icon-btn {
-    display: none;
+  .navbar-shell { width: min(100% - 24px, 1200px); padding: 0.85rem; }
+  .logo-copy small, .user-copy small { display: none; }
+  .icon-btn { display: none; }
+  .search-active {
+    position: absolute; right: 1rem; left: 1rem;
+    width: auto !important; z-index: 50;
   }
 }
 </style>

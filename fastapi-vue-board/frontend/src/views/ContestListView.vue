@@ -30,7 +30,7 @@
     </div>
 
     <div class="contest-grid">
-      <div v-for="(contest, index) in sortedContests" :key="contest.id" class="contest-card card reveal"
+      <div v-for="(contest, index) in sortedContests" :key="contest.id" class="contest-card card card-hidden"
         :style="{ '--index': index + 2 }">
 
         <div class="card-body">
@@ -101,11 +101,11 @@ export default {
       categories: ['전체', '기획', '아이디어', '디자인', '개발/SW', '논문/학술'],
       currentSort: 'popular',
       contests: [
-        { id: 1, organizer: 'Goodle', title: '2025 AI/ML 챌린지', dDay: 7, target: '일반인/학생', prize: '총 5,000만', benefit: '인턴십 기회', views: 1234, date: '2026-04-10', themeColor: '#FEE500', logoText: 'G', tags: ['AI/ML', '딥러닝', 'Python'], category: '개발/SW' },
-        { id: 2, organizer: '네이버', title: '웹서비스 개발 공모전', dDay: 5, target: '일반인/학생', prize: '총 3,000만', benefit: '입사 지원권', views: 892, date: '2026-04-15', themeColor: '#03C75A', logoText: 'N', tags: ['웹개발', 'React', 'Node.js'], category: '개발/SW' },
-        { id: 3, organizer: '삼성전자', title: '제 8회 삼성 보안 기술 포럼', dDay: 15, target: '대학(원)생', prize: '총 5,000만', benefit: '채용 가산점', views: 520, date: '2026-04-17', themeColor: '#0747AD', logoText: 'S', tags: ['보안', '해킹', '논문'], category: '논문/학술' },
-        { id: 4, organizer: '과학기술정보통신부', title: '공공데이터 활용 창업경진대회', dDay: 3, target: '전국민', prize: '총 1억', benefit: '창업 지원', views: 410, date: '2026-04-16', themeColor: '#1e3a8a', logoText: 'G', tags: ['창업', '공공데이터', '기획'], category: '기획' },
-        { id: 5, organizer: '카카오', title: 'Kakao Arena: 쇼핑 추천 시스템', dDay: 20, target: '일반인/학생', prize: '총 2,000만', benefit: '인턴십 기회', views: 730, date: '2026-04-10', themeColor: '#FEE500', logoText: 'K', tags: ['추천시스템', '데이터분석'], category: '개발/SW' },
+        { id: 1, organizer: 'Google', title: '2025 AI/ML 챌린지', dDay: 7, target: '일반인/학생', prize: '총 50,000,000', benefit: '인턴십 기회', views: 1234, date: '2026-04-10', themeColor: '#FEE500', logoText: 'G', tags: ['AI/ML', '딥러닝', 'Python'], category: '개발/SW' },
+        { id: 2, organizer: '네이버', title: '웹서비스 개발 공모전', dDay: 5, target: '일반인/학생', prize: '총 30,000,000', benefit: '입사 지원권', views: 892, date: '2026-04-15', themeColor: '#03C75A', logoText: 'N', tags: ['웹개발', 'React', 'Node.js'], category: '개발/SW' },
+        { id: 3, organizer: '삼성전자', title: '제 8회 삼성 보안 기술 포럼', dDay: 15, target: '대학(원)생', prize: '총 50,000,000', benefit: '채용 가산점', views: 520, date: '2026-04-17', themeColor: '#0747AD', logoText: 'S', tags: ['보안', '해킹', '논문'], category: '논문/학술' },
+        { id: 4, organizer: '과학기술정보통신부', title: '공공데이터 활용 창업경진대회', dDay: 3, target: '전국민', prize: '총 100,000,000', benefit: '창업 지원', views: 410, date: '2026-04-16', themeColor: '#1e3a8a', logoText: 'G', tags: ['창업', '공공데이터', '기획'], category: '기획' },
+        { id: 5, organizer: '카카오', title: 'Kakao Arena: 쇼핑 추천 시스템', dDay: 20, target: '일반인/학생', prize: '총 20,000,000', benefit: '인턴십 기회', views: 730, date: '2026-04-10', themeColor: '#FEE500', logoText: 'K', tags: ['추천시스템', '데이터분석'], category: '개발/SW' },
       ]
     }
   },
@@ -134,14 +134,27 @@ export default {
       let list = [...this.filteredContests];
 
       if (this.currentSort === 'popular') {
-        return list.sort((a, b) => (b.views || 0) - (a.views || 0));
-      }
-      if (this.currentSort === 'latest') {
-        return list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-      }
-      if (this.currentSort === 'prize') {
-        // 상금순: 상금 문자열의 길이나 혜택 길이를 기준으로 정렬 (에러 방지용)
-        return list.sort((a, b) => (b.benefit?.length || 0) - (a.benefit?.length || 0));
+        // 인기순 (조회수 기준)
+        list.sort((a, b) => (b.views || 0) - (a.views || 0));
+      } else if (this.currentSort === 'latest') {
+        // 최신순 (날짜 기준)
+        list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+      } else if (this.currentSort === 'prize') {
+        // 상금순 정렬 로직 수정
+        list.sort((a, b) => {
+          // '5,000만원' 같은 문자열에서 숫자만 추출하는 함수
+          const getPrizeNumber = (prizeStr) => {
+            if (!prizeStr) return 0;
+            // 숫자가 아닌 모든 문자(쉼표, 만원 등)를 제거하고 숫자로 변환
+            const num = parseInt(prizeStr.toString().replace(/[^0-9]/g, ''));
+            return isNaN(num) ? 0 : num;
+          };
+
+          const prizeA = getPrizeNumber(a.prize);
+          const prizeB = getPrizeNumber(b.prize);
+
+          return prizeB - prizeA; // 상금이 큰 순서대로(내림차순)
+        });
       }
       return list;
     }
@@ -171,13 +184,15 @@ export default {
         });
       };
       const observer = new IntersectionObserver(observerCallback, { threshold: 0.1 });
-      const reveals = document.querySelectorAll(".reveal");
 
-      if (reveals.length === 0) {
+      // .reveal(헤더, 검색창) + .card-hidden(카드) 둘 다 감지
+      const targets = document.querySelectorAll(".reveal, .card-hidden");
+
+      if (targets.length === 0) {
         setTimeout(() => this.initReveal(), 200);
         return;
       }
-      reveals.forEach((el) => observer.observe(el));
+      targets.forEach((el) => observer.observe(el));
     },
     async fetchCurrentUser() {
       const token = localStorage.getItem('access_token');
@@ -313,12 +328,29 @@ export default {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 25px;
+
 }
 
 .card {
   background: white;
   border-radius: 28px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.03);
+  /* 부드러운 변화를 위해 반드시 필요 (0.3초 동안 부드럽게) */
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+
+  /* 마우스 커서 모양 변경 */
+  cursor: pointer;
+}
+
+.card:hover {
+  /* 1.03배로 살짝 확대 (너무 크면 옆 카드와 겹치니 적당하게) */
+  transform: translateY(-8px) scale(1.03);
+
+  /* 그림자를 더 진하게 해서 붕 떠 있는 느낌 주기 */
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.12);
+
+  /* 선택되었다는 느낌을 주기 위해 테두리 색상 강조 (선택 사항) */
+  border-color: #5d4037;
 }
 
 .category-row {
@@ -477,7 +509,8 @@ export default {
   align-items: center;
   justify-content: center;
   transition: transform 0.2s ease;
-  margin-right: auto; /* 기존처럼 왼쪽 정렬 유지 */
+  margin-right: auto;
+  /* 기존처럼 왼쪽 정렬 유지 */
 }
 
 /* 호버 시 살짝 커지는 효과 */
@@ -518,6 +551,32 @@ export default {
   opacity: 1;
   transform: translateY(0);
   filter: blur(0);
+}
+
+/* 카드 전용 애니메이션 (기존 .reveal은 건드리지 않음) */
+.card-hidden {
+  opacity: 0;
+  transform: translateY(2rem);
+  filter: blur(8px);
+  /* reveal 애니메이션 + hover 애니메이션 동시에 선언 */
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.card-hidden.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+/* hover는 카드가 나타난 후에만 동작 */
+.card-hidden.is-visible:hover {
+  transform: translateY(-8px) scale(1.03);
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.12);
+  border-color: #5d4037;
 }
 
 @media (max-width: 900px) {

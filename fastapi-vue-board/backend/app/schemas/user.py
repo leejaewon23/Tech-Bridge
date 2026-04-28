@@ -49,3 +49,25 @@ class ChangePasswordRequest(BaseModel):
 
 class DeleteAccountRequest(BaseModel):
     password: str
+
+from app.schemas.post import PostResponse
+from app.schemas.comment import CommentResponse
+
+class ActivityResponse(BaseModel):
+    posts: list[PostResponse]
+    comments: list[CommentResponse]
+
+class UserProfileResponse(BaseModel):
+    id: int
+    email: str
+    username: str
+    role: str
+    is_active: bool
+    is_suspended: bool
+    profile_image: Optional[str] = None
+    bio: Optional[str] = None
+    created_at: datetime
+    updated_at: datetime
+
+    class Config:
+        from_attributes = True
