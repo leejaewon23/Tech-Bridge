@@ -1,0 +1,524 @@
+<template>
+  <div class="job-container">
+    <header class="job-header reveal" style="--index: 0">
+      <p class="subtitle">CAREER OPPORTUNITIES</p>
+      <h1 class="title">💼 채용 공고</h1>
+      <h3>IT 기업의 최신 기업 정보를 확인하세요.</h3>
+    </header>
+
+    <div class="filter-wrapper card reveal" style="--index: 1">
+      <div class="filter-top-row">
+        <div class="search-box">
+          <i class="fas fa-search search-icon"></i>
+          <input type="text" v-model="searchQuery" placeholder="공고 명, 회사명 검색" class="search-input">
+        </div>
+
+        <div class="sort-options">
+          <span :class="{ active: currentSort === 'views' }" @click="currentSort = 'views'">인기순</span>
+          <span class="divider">|</span>
+          <span :class="{ active: currentSort === 'latest' }" @click="currentSort = 'latest'">최신순</span>
+          <span class="divider">|</span>
+          <span :class="{ active: currentSort === 'remaining' }" @click="currentSort = 'remaining'">마감순</span>
+        </div>
+      </div>
+
+      <div class="category-row">
+        <button v-for="category in categories" :key="category" @click="selectedCategory = category"
+          :class="['tag-btn', { active: selectedCategory === category }]">
+          {{ category }}
+        </button>
+      </div>
+    </div>
+
+    <div class="job-grid">
+      <div v-for="(job, index) in sortedJobs" :key="job.id" class="job-card card"
+        :style="{ '--index': index + 2 }">
+        <div class="card-body">
+          <div class="card-top-status">
+            <button class="scrap-btn" @click.stop="toggleScrap(job.id, 'job')"
+              :class="{ scrapped: scrappedIds.includes(job.id + '_job') }">
+              <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="bookmark-icon">
+                <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
+              </svg>
+            </button>
+            <span class="d-day-tag" :class="{ 'urgent': job.dDay <= 3 }">
+              {{ job.dDay === 0 ? '오늘 마감' : `D-${job.dDay}` }}
+            </span>
+            <span class="view-count">조회 {{ (job.views || 0).toLocaleString() }}</span>
+          </div>
+
+          <div class="main-info-section">
+            <div class="company-row">
+              <p class="company-name-large">{{ job.company }}</p>
+              <div class="company-logo-small" :style="{ backgroundColor: job.themeColor || '#ccc' }">
+                <span class="logo-text-small">{{ job.logoText || 'C' }}</span>
+              </div>
+            </div>
+
+            <div class="title-with-logo">
+              <h3 class="job-title">{{ job.title }}</h3>
+            </div>
+
+            <div class="skills-tags">
+              <span v-for="skill in job.skills" :key="skill" class="skill-badge">
+                #{{ skill }}
+              </span>
+            </div>
+          </div>
+
+          <div class="card-footer">
+            <div class="footer-item">
+              <span class="label">연봉</span>
+              <span class="value salary">{{ job.salary }}</span>
+            </div>
+            <div class="footer-item">
+              <span class="label">경력</span>
+              <span class="value">{{ job.experience }}</span>
+            </div>
+            <div class="footer-item">
+              <span class="label">지역</span>
+              <span class="value">{{ job.location }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="card-action">
+          <button class="apply-btn">공고 상세보기</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script>
+import axios from 'axios';
+
+export default {
+  data() {
+    return {
+      searchQuery: '',
+      selectedCategory: '전체', // 필터링을 위해 반드시 필요
+      categories: ['전체', '신입', '경력', '인턴', '정규직', '계약직', '프리랜서'],
+      currentSort: 'views',
+      scrappedIds: [],
+      currentUserId: null,
+      jobs: [
+        { id: 1, company: '토스', title: 'iOS 앱 개발자', dDay: 5, location: '서울 강남', experience: '3년↑', salary: '6,500만~7,000만', views: 8100, date: '2026-04-17', themeColor: '#0050FF', logoText: 'T', skills: ['Swift', 'Combine'], category: '경력' },
+        { id: 2, company: '넷플릭스', title: 'Senior UI Engineer', dDay: 2, location: '서울 중구', experience: '7년↑', salary: '1.2억↑', views: 8900, date: '2026-04-15', themeColor: '#E50914', logoText: 'N', skills: ['Node.js', 'React', 'AWS'], category: '경력' },
+        { id: 3, company: '쿠팡', title: '검색 엔진 개발자', dDay: 14, location: '서울 송파', experience: '5년↑', salary: '1억↑', views: 8800, date: '2026-04-16', themeColor: '#E1251B', logoText: 'C', skills: ['Java', 'Elasticsearch', 'Python'], category: '경력' },
+        { id: 4, company: '현대자동차', title: '자율주행 SW 개발', dDay: 7, location: '의왕', experience: '신입/경력', salary: '3,500만~4,500만', views: 7600, date: '2026-04-14', themeColor: '#002C5F', logoText: 'H', skills: ['C++', 'Python', 'Linux'], category: '신입' },
+        { id: 5, company: 'SK하이닉스', title: 'AI 데이터 분석가', dDay: 3, location: '판교', experience: '2년↑', salary: '6,000만~8,000만', views: 6400, date: '2026-04-13', themeColor: '#F25022', logoText: 'S', skills: ['PyTorch', 'SQL', 'Hadoop'], category: '경력' },
+        { id: 6, company: '네이버', title: '백엔드 개발자', dDay: 4, location: '성남 분당', experience: '3년↑', salary: '5,000만~7,000만', views: 12500, date: '2026-04-07', themeColor: '#03C75A', logoText: 'N', skills: ['Java', 'Spring', 'MySQL'], category: '경력' },
+        { id: 7, company: '카카오', title: '프론트엔드 개발자', dDay: 1, location: '판교', experience: '2년↑', salary: '6,000만~9,000만', views: 9200, date: '2026-04-11', themeColor: '#FEE500', logoText: 'K', skills: ['React', 'TypeScript', 'Next.js'], category: '경력' },
+        { id: 8, company: '삼성전자', title: '반도체 공정 자동화', dDay: 0, location: '수원', experience: '신입', salary: '3,000만~4,000만', views: 9500, date: '2026-04-08', themeColor: '#0747AD', logoText: 'S', skills: ['C#', '.NET', 'PLC'], category: '신입' }
+      ]
+    }
+  },
+  computed: {
+    filteredJobs() {
+      // 1. 기본 데이터가 없으면 빈 배열 반환
+      if (!this.jobs || !Array.isArray(this.jobs)) return [];
+
+      // 2. 검색어와 선택된 카테고리를 가져옴 (trim으로 공백 제거)
+      const query = this.searchQuery ? this.searchQuery.toLowerCase().trim() : '';
+      const category = this.selectedCategory;
+
+      // 3. 필터링 로직 하나로 통합
+      return this.jobs.filter(job => {
+        // 카테고리 조건: '전체'거나 데이터의 category와 일치해야 함
+        const matchCategory = (category === '전체') || (job.category === category);
+
+        // 검색어 조건: 제목이나 회사명에 포함되어야 함
+        const matchQuery = !query ||
+          (job.title && job.title.toLowerCase().includes(query)) ||
+          (job.company && job.company.toLowerCase().includes(query));
+
+        // 두 조건을 모두 만족해야 화면에 표시됨
+        return matchCategory && matchQuery;
+      });
+    },
+    // sortedJobs는 수정된 filteredJobs를 기반으로 정렬만 수행
+    sortedJobs() {
+      const list = [...this.filteredJobs];
+      if (this.currentSort === 'views') return list.sort((a, b) => (b.views || 0) - (a.views || 0));
+      if (this.currentSort === 'latest') return list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+      if (this.currentSort === 'remaining') return list.sort((a, b) => (a.dDay || 0) - (b.dDay || 0));
+      return list;
+    }
+  },
+  mounted() {
+    this.$nextTick(() => {
+      setTimeout(async () => {
+        try {
+          this.initReveal();
+          await Promise.allSettled([
+            this.fetchCurrentUser(),
+            this.fetchMyScraps()
+          ]);
+        } catch (e) {
+          console.error("Initialization error:", e);
+        }
+      }, 200);
+    });
+  },
+  methods: {
+    initReveal() {
+      const observerCallback = (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible");
+          }
+        });
+      };
+      const observer = new IntersectionObserver(observerCallback, { threshold: 0.1 });
+      const reveals = document.querySelectorAll(".reveal");
+
+      if (reveals.length === 0) {
+        // 요소가 아직 렌더링되지 않았다면 짧은 시간 후 재시도
+        setTimeout(() => this.initReveal(), 200);
+        return;
+      }
+      reveals.forEach((el) => observer.observe(el));
+    },
+    async fetchCurrentUser() {
+      const token = localStorage.getItem('access_token');
+      if (!token) return;
+      try {
+        const res = await axios.get('http://localhost:8000/auth/me', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        this.currentUserId = res.data.id;
+      } catch (e) { console.error("User fetch failed", e); }
+    },
+    async fetchMyScraps() {
+      const token = localStorage.getItem('access_token');
+      if (!token) return;
+      try {
+        const res = await axios.get('http://localhost:8000/scraps/', {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.data && Array.isArray(res.data)) {
+          this.scrappedIds = res.data.map(s =>
+            s.job_id ? s.job_id + '_job' : s.contest_id + '_contest'
+          );
+        }
+      } catch (e) { this.scrappedIds = []; }
+    },
+    async toggleScrap(targetId, type) {
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        alert('로그인 후 이용할 수 있습니다.');
+        return;
+      }
+
+      const key = `${targetId}_${type}`;
+      const isScrapped = this.scrappedIds.includes(key);
+
+      try {
+        if (isScrapped) {
+          // 1. 스크랩 취소 로직
+          const res = await axios.get('http://localhost:8000/scraps/', {
+            headers: { Authorization: `Bearer ${token}` }
+          });
+
+          if (res.data && Array.isArray(res.data)) {
+            // 채용 공고(job)이므로 job_id로 비교해서 찾음
+            const scrap = res.data.find(s => s.job_id === targetId);
+            if (scrap) {
+              await axios.delete(`http://localhost:8000/scraps/${scrap.id}`, {
+                headers: { Authorization: `Bearer ${token}` }
+              });
+              this.scrappedIds = this.scrappedIds.filter(id => id !== key);
+            }
+          }
+        } else {
+          // 2. 스크랩 추가 로직
+          await axios.post('http://localhost:8000/scraps/',
+            { scrap_type: type, target_id: targetId },
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          this.scrappedIds = [...this.scrappedIds, key];
+        }
+      } catch (e) {
+        console.error("스크랩 처리 중 에러:", e);
+      }
+    }
+  }
+}
+</script>
+
+<style scoped>
+.job-container {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 60px 40px;
+  font-family: 'Pretendard', sans-serif;
+}
+
+.filter-wrapper {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding: 25px;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  margin-bottom: 20px;
+}
+
+.filter-top-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  gap: 20px;
+}
+
+.search-input {
+  border: none;
+  background: #f2f0ed;
+  padding: 12px 20px;
+  border-radius: 12px;
+  width: 400px;
+  outline: none;
+}
+
+.sort-options {
+  white-space: nowrap;
+  font-size: 14px;
+  color: #bbb;
+}
+
+.sort-options span {
+  cursor: pointer;
+  margin: 0 10px;
+  transition: 0.3s;
+}
+
+.sort-options span.active {
+  color: #5d4037;
+  font-weight: 700;
+}
+
+.subtitle {
+  color: #a68b6a;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+
+.job-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 25px;
+}
+
+.card {
+  background: white;
+  border-radius: 28px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.03);
+  /* 부드러운 변화를 위해 반드시 필요 (0.3초 동안 부드럽게) */
+  transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
+  
+  /* 마우스 커서 모양 변경 */
+  cursor: pointer;
+}
+.card:hover {
+  /* 1.03배로 살짝 확대 (너무 크면 옆 카드와 겹치니 적당하게) */
+  transform: translateY(-8px) scale(1.03); 
+  
+  /* 그림자를 더 진하게 해서 붕 떠 있는 느낌 주기 */
+  box-shadow: 0 15px 30px rgba(0, 0, 0, 0.12);
+  
+  /* 선택되었다는 느낌을 주기 위해 테두리 색상 강조 (선택 사항) */
+  border-color: #5d4037;
+}
+
+.card-body {
+  padding: 40px 50px;
+}
+
+.card-top-status {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+}
+
+.d-day-tag {
+  background: #f0e6db;
+  color: #8d6e63;
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.d-day-tag.urgent {
+  background: #ffebee;
+  color: #e53935;
+}
+
+.view-count {
+  font-size: 12px;
+  color: #ccc;
+}
+
+.company-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.company-name-large {
+  font-size: 26px;
+  font-weight: 800;
+  color: #1a1a1a;
+}
+
+.job-title {
+  font-size: 19px;
+  font-weight: 700;
+  color: #5d4037;
+  margin-bottom: 12px;
+}
+
+.category-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.tag-btn {
+  padding: 8px 18px;
+  border-radius: 25px;
+  border: 1px solid #eee;
+  background: white;
+  color: #888;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.tag-btn.active {
+  background: #5d4037;
+  color: white;
+}
+
+.company-logo-small {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.logo-text-small {
+  color: white;
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.skill-badge {
+  font-size: 12px;
+  color: #a68b6a;
+  background: #fdfaf7;
+  padding: 2px 8px;
+  border-radius: 4px;
+  margin-right: 5px;
+}
+
+.card-footer {
+  display: flex;
+  gap: 30px;
+  padding-top: 20px;
+  margin-top: 20px;
+  border-top: 1px solid #f5f5f5;
+}
+
+.footer-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.label {
+  font-size: 11px;
+  color: #bbb;
+}
+
+.value {
+  font-size: 14px;
+  color: #555;
+  font-weight: 600;
+}
+
+.apply-btn {
+  width: 100%;
+  background: #f8f6f3;
+  border: none;
+  padding: 15px;
+  border-radius: 18px;
+  color: #5d4037;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.apply-btn:hover {
+  background: #5d4037;
+  color: white;
+}
+
+/* 배경과 테두리를 없앤 스크랩 버튼 */
+.scrap-btn {
+  background: none;
+  border: none;
+  outline: none;
+  cursor: pointer;
+  padding: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease;
+  margin-right: auto;
+  /* 기존처럼 왼쪽 정렬 유지 */
+}
+
+/* 호버 시 살짝 커지는 효과 */
+.scrap-btn:hover {
+  transform: scale(1.1);
+}
+
+/* 북마크 아이콘 기본 스타일 */
+.bookmark-icon {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #ccc;
+  stroke-width: 2;
+  transition: all 0.3s ease;
+}
+
+/* 스크랩 활성화 상태 */
+.scrapped .bookmark-icon {
+  fill: #5d4037;
+  stroke: #5d4037;
+}
+
+/* 호버 시 테두리 색상 변경 */
+.scrap-btn:hover .bookmark-icon {
+  stroke: #5d4037;
+}
+
+/* 애니메이션 */
+.reveal {
+  opacity: 0;
+  transform: translateY(2rem);
+  transition: all 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.reveal.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+</style>

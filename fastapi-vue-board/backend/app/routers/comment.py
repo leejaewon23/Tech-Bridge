@@ -14,7 +14,7 @@ from app.routers.notification import create_notification
 router = APIRouter(prefix="/comments", tags=["Comments"])
 
 
-# 1. 댓글 작성 (로그인 필요)
+# 1. 댓글 작성
 @router.post("/posts/{post_id}", response_model=CommentResponse)
 async def create_comment(
     post_id: int,
@@ -25,17 +25,18 @@ async def create_comment(
     if current_user.is_suspended:
         raise HTTPException(status_code=403, detail="정지된 계정은 댓글을 작성할 수 없습니다.")
 
+    # 여기서 user_id는 로그인한 유저(current_user.id)를 사용합니다.
     new_comment = Comment(
         post_id=post_id,
         user_id=current_user.id,
         content=comment.content,
-        parent_id=comment.parent_id,
+        parent_id=comment.parent_id
     )
     db.add(new_comment)
     await db.commit()
     await db.refresh(new_comment)
 
-    # 알림: 게시글 작성자에게
+    # 알림 로직
     post = await db.get(Post, post_id)
     if post and post.author_id != current_user.id:
         await create_notification(
@@ -48,7 +49,6 @@ async def create_comment(
             related_id=post_id,
         )
 
-    # 대댓글인 경우: 부모 댓글 작성자에게도 알림
     if comment.parent_id:
         parent = await db.get(Comment, comment.parent_id)
         if parent and parent.user_id and parent.user_id != current_user.id:
@@ -75,7 +75,7 @@ async def get_comments(post_id: int, db: AsyncSession = Depends(get_db)):
     return result.scalars().all()
 
 
-# 3. 댓글 수정 (본인만)
+# 3. 댓글 수정
 @router.patch("/{comment_id}", response_model=CommentResponse)
 async def update_comment(
     comment_id: int,
@@ -85,6 +85,7 @@ async def update_comment(
 ):
     result = await db.execute(select(Comment).where(Comment.id == comment_id))
     target_comment = result.scalar_one_or_none()
+    
     if not target_comment:
         raise HTTPException(status_code=404, detail="댓글을 찾을 수 없습니다.")
     if target_comment.user_id != current_user.id:
@@ -96,7 +97,7 @@ async def update_comment(
     return target_comment
 
 
-# 4. 댓글 삭제 (본인 또는 관리자)
+# 4. 댓글 삭제
 @router.delete("/{comment_id}", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_comment(
     comment_id: int,
@@ -105,6 +106,7 @@ async def delete_comment(
 ):
     result = await db.execute(select(Comment).where(Comment.id == comment_id))
     target_comment = result.scalar_one_or_none()
+    
     if not target_comment:
         raise HTTPException(status_code=404, detail="댓글을 찾을 수 없습니다.")
     if target_comment.user_id != current_user.id and current_user.role != "admin":
@@ -112,3 +114,4 @@ async def delete_comment(
 
     await db.delete(target_comment)
     await db.commit()
+    return None

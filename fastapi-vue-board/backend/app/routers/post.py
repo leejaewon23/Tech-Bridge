@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from sqlalchemy import desc
+from sqlalchemy import select, desc, func
 from typing import List, Optional
 from sqlalchemy import update
+
 from app.database import get_db
 from app.models.post import Post
 from app.models.user import User
@@ -12,7 +12,7 @@ from app.dependencies import get_current_user
 
 router = APIRouter(prefix="/posts", tags=["posts"])
 
-# 1. 목록 조회 + 검색 + 필터링
+# 1. 목록 조회 + 검색 + 필터링 (GET)
 @router.get("/", response_model=List[PostResponse])
 async def get_posts(
     skip: int = 0,
@@ -22,42 +22,64 @@ async def get_posts(
     region: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db)
 ):
-    query = select(Post)
+    # Join을 사용하여 유저 정보와 함께 가져옵니다.
+    query = select(Post, User.username).join(User, Post.author_id == User.id, isouter=True)
+    
     if search:
         query = query.where(Post.title.ilike(f"%{search}%") | Post.content.ilike(f"%{search}%"))
     if job_category:
         query = query.where(Post.job_category == job_category)
     if region:
         query = query.where(Post.region == region)
+
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
-    return result.scalars().all()
+    
+    posts = []
+    for row in result.all():
+        post, username = row
+        post_dict = {
+            "id": post.id,
+            "title": post.title,
+            "content": post.content,
+            "job_category": post.job_category,
+            "region": post.region,
+            "author_id": post.author_id,
+            "author_name": username,
+            "view_count": post.view_count,
+            "created_at": post.created_at,
+            "updated_at": post.updated_at,
+        }
+        posts.append(post_dict)
+    return posts
 
-@router.get("/view_count", response_model=list[PostResponse])
-async def get_view_posts(db: AsyncSession = Depends(get_db)):
-    # 조회수(view_count)를 기준으로 내림차순(desc) 정렬하여 10개만 가져옵니다.
+# 인기 게시글 조회 (조회수 기준)
+@router.get("/popular", response_model=List[PostResponse])
+async def get_popular_posts(db: AsyncSession = Depends(get_db)):
     query = select(Post).order_by(desc(Post.view_count)).limit(10)
     result = await db.execute(query)
-    view_posts = result.scalars().all()
-    
-    return view_posts
-
-
+    return result.scalars().all()
 
 # 2. 상세 조회 (GET)
 @router.get("/{post_id}", response_model=PostResponse)
 async def get_post(post_id: int, db: AsyncSession = Depends(get_db)):
-    result = await db.execute(select(Post).where(Post.id == post_id))
-    post = result.scalar()
-
-    if not post:
+    result = await db.execute(
+        select(Post, User.username)
+        .join(User, Post.author_id == User.id, isouter=True)
+        .where(Post.id == post_id)
+    )
+    row = result.first()
+    if not row:
         raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
+    
+    post, username = row
+    post.author_name = username
     post.view_count += 1
     await db.commit()
     await db.refresh(post)
     return post
 
-# 3. 게시글 작성 (로그인 필요)
+# 3. 게시글 작성 (POST)
 @router.post("/", response_model=PostResponse)
 async def create_post(
     data: PostCreate,
@@ -66,13 +88,14 @@ async def create_post(
 ):
     if current_user.is_suspended:
         raise HTTPException(status_code=403, detail="정지된 계정은 게시글을 작성할 수 없습니다.")
+    
     post = Post(**data.model_dump(), author_id=current_user.id)
     db.add(post)
     await db.commit()
     await db.refresh(post)
     return post
 
-# 4. 게시글 수정 (본인만)
+# 4. 게시글 수정 (PATCH)
 @router.patch("/{post_id}", response_model=PostResponse)
 async def update_post(
     post_id: int,
@@ -82,6 +105,7 @@ async def update_post(
 ):
     result = await db.execute(select(Post).where(Post.id == post_id))
     post = result.scalar()
+    
     if not post:
         raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
     if post.author_id != current_user.id:
@@ -90,11 +114,12 @@ async def update_post(
     update_data = data.model_dump(exclude_unset=True)
     for key, value in update_data.items():
         setattr(post, key, value)
+
     await db.commit()
     await db.refresh(post)
     return post
 
-# 5. 게시글 삭제 (본인 또는 관리자)
+# 5. 게시글 삭제 (DELETE)
 @router.delete("/{post_id}")
 async def delete_post(
     post_id: int,
@@ -103,6 +128,7 @@ async def delete_post(
 ):
     result = await db.execute(select(Post).where(Post.id == post_id))
     post = result.scalar()
+    
     if not post:
         raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
     if post.author_id != current_user.id and current_user.role != "admin":
@@ -111,4 +137,3 @@ async def delete_post(
     await db.delete(post)
     await db.commit()
     return {"message": "게시글이 성공적으로 삭제되었습니다."}
-

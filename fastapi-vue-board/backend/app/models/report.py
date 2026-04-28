@@ -1,4 +1,3 @@
-# filename: backend/app/models/report.py
 from sqlalchemy import Column, Integer, Text, ForeignKey, DateTime, String, Boolean
 from sqlalchemy.sql import func
 from app.database import Base

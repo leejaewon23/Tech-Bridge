@@ -4,7 +4,7 @@ from sqlalchemy.sql import func
 from app.database import Base
 
 class CommunityLike(Base):
-    __tablename__ = "community_likes"
+    __tablename__ = "community_likes"    
     user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     community_id = Column(Integer, ForeignKey("communities.id", ondelete="CASCADE"), primary_key=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())

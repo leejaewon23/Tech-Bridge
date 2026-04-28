@@ -8,6 +8,17 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isLoggedIn = computed(() => !!token.value)
 
+  // 앱 초기 로드 시 토큰으로 유저 정보 복원
+  async function fetchMe() {
+    if (!token.value) return
+    try {
+      const { data } = await api.get('/auth/me')
+      user.value = data
+    } catch {
+      logout()
+    }
+  }
+
   // 회원가입
   async function register(email, username, password) {
     const { data } = await api.post('/auth/signup', { email, username, password })
@@ -18,32 +29,16 @@ export const useAuthStore = defineStore('auth', () => {
   async function login(email, password) {
     const { data } = await api.post('/auth/login', { email, password })
     token.value = data.access_token
-    user.value = data.user
     localStorage.setItem('access_token', data.access_token)
-
-    // 알림 WebSocket 연결
-    const { useNotificationStore } = await import('@/stores/notification')
-    useNotificationStore().connect(data.access_token)
+    await fetchMe()
   }
 
   // 로그아웃
-  async function logout() {
-    // 알림 WebSocket 연결 해제
-    const { useNotificationStore } = await import('@/stores/notification')
-    useNotificationStore().disconnect()
-
+  function logout() {
     user.value = null
     token.value = null
     localStorage.removeItem('access_token')
   }
 
-  // 앱 초기 로드 시 이미 로그인된 경우 WebSocket 재연결
-  async function initNotifications() {
-    if (token.value) {
-      const { useNotificationStore } = await import('@/stores/notification')
-      useNotificationStore().connect(token.value)
-    }
-  }
-
-  return { user, token, isLoggedIn, register, login, logout, initNotifications }
+  return { user, token, isLoggedIn, register, login, logout, fetchMe }
 })
