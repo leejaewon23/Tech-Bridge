@@ -39,13 +39,6 @@ const router = createRouter({
       name: 'PostDetail',
       component: () => import('../views/PostDetailView.vue')
     },
-    // ... 상단 import 생략
-    {
-      path: '/faq',
-      name: 'faq',
-      // 위에서 만든 파일을 연결합니다
-      component: () => import('../views/AiChatView.vue')
-    },
   ],
 })
 
