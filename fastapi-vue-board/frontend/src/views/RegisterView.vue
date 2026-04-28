@@ -195,6 +195,13 @@ const showPasswordConfirm = ref(false)
 const loading = ref(false)
 const serverError = ref('')
 
+function getErrorMessage(err, fallback) {
+  const detail = err.response?.data?.detail
+  if (typeof detail === 'string') return detail
+  if (Array.isArray(detail)) return detail.map((item) => item.msg).filter(Boolean).join(', ') || fallback
+  return fallback
+}
+
 function validate() {
   let valid = true
   errors.email = ''
@@ -247,7 +254,7 @@ async function handleRegister() {
     await authStore.login(form.email, form.password)
     router.push('/')
   } catch (err) {
-    serverError.value = err.response?.data?.detail || '회원가입에 실패했습니다. 다시 시도해주세요.'
+    serverError.value = getErrorMessage(err, '회원가입에 실패했습니다. 다시 시도해주세요.')
   } finally {
     loading.value = false
   }

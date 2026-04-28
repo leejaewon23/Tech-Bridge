@@ -10,7 +10,7 @@ class Settings(BaseSettings):
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
-    admin_secret: str = "admin_secret_change_me"                                                                                                
+    ADMIN_SECRET: str = "admin_secret_change_me"                                                                                                
     class Config:
         env_file = ".env"                                                                      
                 

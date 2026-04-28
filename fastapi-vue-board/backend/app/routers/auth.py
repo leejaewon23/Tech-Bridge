@@ -3,6 +3,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, update
+from sqlalchemy.exc import IntegrityError
 from jose import JWTError
 from fastapi.security import OAuth2PasswordBearer
 
@@ -53,6 +54,11 @@ async def signup(data: UserCreate, db: AsyncSession = Depends(get_db)):
     result = await db.execute(select(User).where(User.email == data.email))
     if result.scalar_one_or_none():
         raise HTTPException(status_code=400, detail="이미 사용중인 이메일입니다")
+
+    result = await db.execute(select(User).where(User.username == data.username))
+    if result.scalar_one_or_none():
+        raise HTTPException(status_code=400, detail="이미 사용중인 닉네임입니다")
+
     new_user = User(
         email=data.email,
         username=data.username,
@@ -60,7 +66,11 @@ async def signup(data: UserCreate, db: AsyncSession = Depends(get_db)):
 
     )
     db.add(new_user)
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError:
+        await db.rollback()
+        raise HTTPException(status_code=400, detail="이미 사용중인 이메일 또는 닉네임입니다")
     await db.refresh(new_user)
     return new_user
 
