@@ -1,14 +1,13 @@
 from contextlib import asynccontextmanager
+import os
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
+
+import app.models  # noqa: F401 - register SQLAlchemy models before create_all
 from app.database import init_db
-from app.routers import auth, post, comment, interaction, job, contest, scrap
-import app.models.user        
-import app.models.post
-import app.models.comment
-import app.models.interaction
-import os
+from app.routers import auth, post, comment, interaction, job, contest, scrap, admin, chat, notification, report, community
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -36,6 +35,11 @@ app.include_router(interaction.router)
 app.include_router(job.router)
 app.include_router(contest.router)
 app.include_router(scrap.router)
+app.include_router(admin.router)
+app.include_router(chat.router)
+app.include_router(notification.router)
+app.include_router(report.router)
+app.include_router(community.router)
 
 @app.get("/")
 def health_check():
