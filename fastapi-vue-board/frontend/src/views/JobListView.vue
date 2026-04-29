@@ -32,17 +32,18 @@
 
     <div class="job-grid">
       <div v-for="(job, index) in sortedJobs" :key="job.id" class="job-card card"
-        :style="{ '--index': index + 2 }">
+        :class="{ 'no-link': !job.externalUrl }" :style="{ '--index': index + 2 }" @click="openExternal(job)">
         <div class="card-body">
           <div class="card-top-status">
-            <button class="scrap-btn" @click.stop="toggleScrap(job.id, 'job')"
-              :class="{ scrapped: scrappedIds.includes(job.id + '_job') }">
+            <button class="scrap-btn" :disabled="job.isExternal" @click.stop="toggleScrap(job.id, 'job')"
+              :class="{ scrapped: scrappedIds.includes(job.id + '_job'), disabled: job.isExternal }"
+              :title="job.isExternal ? '외부 API 공고는 상세 페이지에서 확인해 주세요' : '스크랩'">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="bookmark-icon">
                 <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
               </svg>
             </button>
-            <span class="d-day-tag" :class="{ 'urgent': job.dDay <= 3 }">
-              {{ job.dDay === 0 ? '오늘 마감' : `D-${job.dDay}` }}
+            <span class="d-day-tag" :class="{ 'urgent': job.dDay !== null && job.dDay <= 3 }">
+              {{ job.dDay === null ? '상시/확인' : job.dDay === 0 ? '오늘 마감' : `D-${job.dDay}` }}
             </span>
             <span class="view-count">조회 {{ (job.views || 0).toLocaleString() }}</span>
           </div>
@@ -83,15 +84,23 @@
         </div>
 
         <div class="card-action">
-          <button class="apply-btn">공고 상세보기</button>
+          <button class="apply-btn" :disabled="!job.externalUrl" @click.stop="openExternal(job)">
+            {{ job.externalUrl ? '공고 상세보기' : '외부 링크 준비중' }}
+          </button>
         </div>
       </div>
     </div>
+
+    <div v-if="isLoading" class="status-box">채용 공고를 불러오는 중입니다.</div>
+    <div v-else-if="loadError" class="status-box error">{{ loadError }}</div>
+    <div v-else-if="sortedJobs.length === 0" class="status-box">조건에 맞는 채용 공고가 없습니다.</div>
   </div>
 </template>
 
 <script>
-import axios from 'axios';
+import api from '@/api/axios';
+
+const THEME_COLORS = ['#0050FF', '#03C75A', '#FEE500', '#E1251B', '#0747AD', '#5d4037', '#2f855a'];
 
 export default {
   data() {
@@ -102,16 +111,11 @@ export default {
       currentSort: 'views',
       scrappedIds: [],
       currentUserId: null,
-      jobs: [
-        { id: 1, company: '토스', title: 'iOS 앱 개발자', dDay: 5, location: '서울 강남', experience: '3년↑', salary: '6,500만~7,000만', views: 8100, date: '2026-04-17', themeColor: '#0050FF', logoText: 'T', skills: ['Swift', 'Combine'], category: '경력' },
-        { id: 2, company: '넷플릭스', title: 'Senior UI Engineer', dDay: 2, location: '서울 중구', experience: '7년↑', salary: '1.2억↑', views: 8900, date: '2026-04-15', themeColor: '#E50914', logoText: 'N', skills: ['Node.js', 'React', 'AWS'], category: '경력' },
-        { id: 3, company: '쿠팡', title: '검색 엔진 개발자', dDay: 14, location: '서울 송파', experience: '5년↑', salary: '1억↑', views: 8800, date: '2026-04-16', themeColor: '#E1251B', logoText: 'C', skills: ['Java', 'Elasticsearch', 'Python'], category: '경력' },
-        { id: 4, company: '현대자동차', title: '자율주행 SW 개발', dDay: 7, location: '의왕', experience: '신입/경력', salary: '3,500만~4,500만', views: 7600, date: '2026-04-14', themeColor: '#002C5F', logoText: 'H', skills: ['C++', 'Python', 'Linux'], category: '신입' },
-        { id: 5, company: 'SK하이닉스', title: 'AI 데이터 분석가', dDay: 3, location: '판교', experience: '2년↑', salary: '6,000만~8,000만', views: 6400, date: '2026-04-13', themeColor: '#F25022', logoText: 'S', skills: ['PyTorch', 'SQL', 'Hadoop'], category: '경력' },
-        { id: 6, company: '네이버', title: '백엔드 개발자', dDay: 4, location: '성남 분당', experience: '3년↑', salary: '5,000만~7,000만', views: 12500, date: '2026-04-07', themeColor: '#03C75A', logoText: 'N', skills: ['Java', 'Spring', 'MySQL'], category: '경력' },
-        { id: 7, company: '카카오', title: '프론트엔드 개발자', dDay: 1, location: '판교', experience: '2년↑', salary: '6,000만~9,000만', views: 9200, date: '2026-04-11', themeColor: '#FEE500', logoText: 'K', skills: ['React', 'TypeScript', 'Next.js'], category: '경력' },
-        { id: 8, company: '삼성전자', title: '반도체 공정 자동화', dDay: 0, location: '수원', experience: '신입', salary: '3,000만~4,000만', views: 9500, date: '2026-04-08', themeColor: '#0747AD', logoText: 'S', skills: ['C#', '.NET', 'PLC'], category: '신입' }
-      ]
+      jobs: [],
+      isLoading: false,
+      loadError: '',
+      refreshTimer: null,
+      refreshIntervalMs: 60000
     }
   },
   computed: {
@@ -142,26 +146,47 @@ export default {
       const list = [...this.filteredJobs];
       if (this.currentSort === 'views') return list.sort((a, b) => (b.views || 0) - (a.views || 0));
       if (this.currentSort === 'latest') return list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
-      if (this.currentSort === 'remaining') return list.sort((a, b) => (a.dDay || 0) - (b.dDay || 0));
+      if (this.currentSort === 'remaining') return list.sort((a, b) => (a.dDay ?? 9999) - (b.dDay ?? 9999));
       return list;
     }
   },
   mounted() {
     this.$nextTick(() => {
       setTimeout(async () => {
-        try {
-          this.initReveal();
-          await Promise.allSettled([
-            this.fetchCurrentUser(),
-            this.fetchMyScraps()
-          ]);
-        } catch (e) {
-          console.error("Initialization error:", e);
-        }
+        await this.initializePage();
       }, 200);
     });
   },
+  beforeUnmount() {
+    this.stopAutoRefresh();
+  },
   methods: {
+    async initializePage() {
+      try {
+        await Promise.allSettled([
+          this.fetchJobs(),
+          this.fetchCurrentUser(),
+          this.fetchMyScraps()
+        ]);
+        this.initReveal();
+        this.startAutoRefresh();
+      } catch (e) {
+        console.error("Initialization error:", e);
+      }
+    },
+    startAutoRefresh() {
+      this.stopAutoRefresh();
+      this.refreshTimer = window.setInterval(() => {
+        this.fetchJobs({ silent: true });
+        this.fetchMyScraps();
+      }, this.refreshIntervalMs);
+    },
+    stopAutoRefresh() {
+      if (this.refreshTimer) {
+        window.clearInterval(this.refreshTimer);
+        this.refreshTimer = null;
+      }
+    },
     initReveal() {
       const observerCallback = (entries) => {
         entries.forEach((entry) => {
@@ -180,13 +205,90 @@ export default {
       }
       reveals.forEach((el) => observer.observe(el));
     },
+    async fetchJobs(options = {}) {
+      const silent = Boolean(options.silent);
+      if (!silent) {
+        this.isLoading = true;
+        this.loadError = '';
+      }
+      try {
+        const { data } = await api.get('/jobs/', { params: { limit: 100 } });
+        this.jobs = Array.isArray(data) ? data.map(this.mapJob) : [];
+        this.$nextTick(() => this.initReveal());
+      } catch (e) {
+        console.error('채용 공고 로드 실패:', e);
+        if (!silent) {
+          this.loadError = '채용 공고를 불러오지 못했습니다. 백엔드 서버 상태를 확인해 주세요.';
+          this.jobs = [];
+        }
+      } finally {
+        if (!silent) this.isLoading = false;
+      }
+    },
+    mapJob(job) {
+      const index = Math.max(0, Number(job.id || 1) - 1);
+      const description = job.description || '';
+      const skills = description
+        .split(/[,#\n]/)
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, 3);
+
+      return {
+        id: job.id,
+        company: job.company || '회사명 미정',
+        title: job.title || '제목 없음',
+        dDay: this.getDday(job.deadline),
+        location: job.region || '지역 미정',
+        experience: job.experience || '경력 무관',
+        salary: job.education || '협의',
+        views: job.scrap_count || 0,
+        date: job.created_at,
+        themeColor: THEME_COLORS[index % THEME_COLORS.length],
+        logoText: (job.company || 'C').trim().charAt(0).toUpperCase(),
+        skills: skills.length ? skills : [job.job_category || '채용'],
+        category: this.getJobCategory(job.experience, job.job_category),
+        externalUrl: this.normalizeUrl(job.external_url),
+        isExternal: Boolean(job.is_external),
+        source: job.source || ''
+      };
+    },
+    getJobCategory(experience, jobCategory) {
+      const text = `${experience || ''} ${jobCategory || ''}`;
+      if (text.includes('인턴')) return '인턴';
+      if (text.includes('계약')) return '계약직';
+      if (text.includes('프리랜서')) return '프리랜서';
+      if (text.includes('정규')) return '정규직';
+      if (text.includes('신입')) return '신입';
+      if (text.includes('경력')) return '경력';
+      return jobCategory || '전체';
+    },
+    getDday(deadline) {
+      if (!deadline) return null;
+      const today = new Date();
+      const end = new Date(deadline);
+      today.setHours(0, 0, 0, 0);
+      end.setHours(0, 0, 0, 0);
+      return Math.max(0, Math.ceil((end - today) / (1000 * 60 * 60 * 24)));
+    },
+    normalizeUrl(url) {
+      if (!url || typeof url !== 'string') return '';
+      const trimmed = url.trim();
+      if (!trimmed) return '';
+      return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    },
+    openExternal(job) {
+      if (!job.externalUrl) {
+        alert('아직 연결된 외부 공고 링크가 없습니다.');
+        return;
+      }
+      window.open(job.externalUrl, '_blank', 'noopener,noreferrer');
+    },
     async fetchCurrentUser() {
       const token = localStorage.getItem('access_token');
       if (!token) return;
       try {
-        const res = await axios.get('http://localhost:8000/auth/me', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const res = await api.get('/auth/me');
         this.currentUserId = res.data.id;
       } catch (e) { console.error("User fetch failed", e); }
     },
@@ -194,9 +296,7 @@ export default {
       const token = localStorage.getItem('access_token');
       if (!token) return;
       try {
-        const res = await axios.get('http://localhost:8000/scraps/', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const res = await api.get('/scraps/');
         if (res.data && Array.isArray(res.data)) {
           this.scrappedIds = res.data.map(s =>
             s.job_id ? s.job_id + '_job' : s.contest_id + '_contest'
@@ -205,6 +305,10 @@ export default {
       } catch (e) { this.scrappedIds = []; }
     },
     async toggleScrap(targetId, type) {
+      if (targetId < 0) {
+        alert('외부 API에서 불러온 공고는 원문 페이지에서 확인해 주세요.');
+        return;
+      }
       const token = localStorage.getItem('access_token');
       if (!token) {
         alert('로그인 후 이용할 수 있습니다.');
@@ -217,26 +321,19 @@ export default {
       try {
         if (isScrapped) {
           // 1. 스크랩 취소 로직
-          const res = await axios.get('http://localhost:8000/scraps/', {
-            headers: { Authorization: `Bearer ${token}` }
-          });
+          const res = await api.get('/scraps/');
 
           if (res.data && Array.isArray(res.data)) {
             // 채용 공고(job)이므로 job_id로 비교해서 찾음
             const scrap = res.data.find(s => s.job_id === targetId);
             if (scrap) {
-              await axios.delete(`http://localhost:8000/scraps/${scrap.id}`, {
-                headers: { Authorization: `Bearer ${token}` }
-              });
+              await api.delete(`/scraps/${scrap.id}`);
               this.scrappedIds = this.scrappedIds.filter(id => id !== key);
             }
           }
         } else {
           // 2. 스크랩 추가 로직
-          await axios.post('http://localhost:8000/scraps/',
-            { scrap_type: type, target_id: targetId },
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
+          await api.post('/scraps/', { scrap_type: type, target_id: targetId });
           this.scrappedIds = [...this.scrappedIds, key];
         }
       } catch (e) {
@@ -322,6 +419,11 @@ export default {
   /* 마우스 커서 모양 변경 */
   cursor: pointer;
 }
+
+.card.no-link {
+  cursor: default;
+}
+
 .card:hover {
   /* 1.03배로 살짝 확대 (너무 크면 옆 카드와 겹치니 적당하게) */
   transform: translateY(-8px) scale(1.03); 
@@ -469,6 +571,36 @@ export default {
   color: white;
 }
 
+.apply-btn:disabled {
+  cursor: not-allowed;
+  color: #aaa;
+  background: #f3f3f3;
+}
+
+.apply-btn:disabled:hover {
+  color: #aaa;
+  background: #f3f3f3;
+}
+
+.card-action {
+  padding: 0 50px 40px;
+}
+
+.status-box {
+  margin-top: 24px;
+  padding: 24px;
+  border-radius: 12px;
+  background: #f8f6f3;
+  color: #5d4037;
+  text-align: center;
+  font-weight: 700;
+}
+
+.status-box.error {
+  background: #ffebee;
+  color: #c62828;
+}
+
 /* 배경과 테두리를 없앤 스크랩 버튼 */
 .scrap-btn {
   background: none;
@@ -487,6 +619,17 @@ export default {
 /* 호버 시 살짝 커지는 효과 */
 .scrap-btn:hover {
   transform: scale(1.1);
+}
+
+.scrap-btn:disabled,
+.scrap-btn.disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.scrap-btn:disabled:hover,
+.scrap-btn.disabled:hover {
+  transform: none;
 }
 
 /* 북마크 아이콘 기본 스타일 */
@@ -520,5 +663,28 @@ export default {
 .reveal.is-visible {
   opacity: 1;
   transform: translateY(0);
+}
+
+@media (max-width: 900px) {
+  .job-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-top-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .search-input {
+    width: 100%;
+  }
+
+  .card-body {
+    padding: 30px;
+  }
+
+  .card-action {
+    padding: 0 30px 30px;
+  }
 }
 </style>
