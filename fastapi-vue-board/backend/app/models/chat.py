@@ -1,5 +1,6 @@
 from sqlalchemy import Column, Integer, String, Text, ForeignKey, DateTime, Boolean, Enum
 from sqlalchemy.sql import func
+from sqlalchemy.orm import relationship
 from app.database import Base
 import enum
 
@@ -16,6 +17,9 @@ class ChatRoom(Base):
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
+    members  = relationship("ChatMember", back_populates="room", cascade="all, delete-orphan")
+    messages = relationship("ChatMessage", back_populates="room", cascade="all, delete-orphan")
+
 class ChatMember(Base):
     __tablename__ = "chat_members"
 
@@ -23,6 +27,9 @@ class ChatMember(Base):
     room_id   = Column(Integer, ForeignKey("chat_rooms.id", ondelete="CASCADE"), nullable=False)
     user_id   = Column(Integer, ForeignKey("users.id",      ondelete="CASCADE"), nullable=False)
     joined_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    room = relationship("ChatRoom", back_populates="members")
+    user = relationship("User",     back_populates="chat_memberships")
 
 class ChatMessage(Base):
     __tablename__ = "chat_messages"
@@ -33,3 +40,6 @@ class ChatMessage(Base):
     content    = Column(Text, nullable=False)
     is_read    = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
+
+    room   = relationship("ChatRoom", back_populates="messages")
+    sender = relationship("User",     back_populates="messages")
