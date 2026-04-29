@@ -35,9 +35,9 @@
 
         <div class="card-body">
           <div class="card-top-status">
-            <button class="scrap-btn" :disabled="contest.isExternal" @click.stop="toggleScrap(contest.id, 'contest')"
-              :class="{ scrapped: scrappedIds.includes(contest.id + '_contest'), disabled: contest.isExternal }"
-              :title="contest.isExternal ? '외부 API 대회는 상세 페이지에서 확인해 주세요' : '스크랩'">
+            <button class="scrap-btn" @click.stop="toggleScrap(contest, 'contest')"
+              :class="{ scrapped: isScrapped(contest, 'contest') }"
+              :title="isScrapped(contest, 'contest') ? '스크랩 취소' : '스크랩'">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="bookmark-icon">
                 <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
               </svg>
@@ -309,44 +309,63 @@ export default {
       try {
         const res = await api.get('/scraps/');
         if (res.data && Array.isArray(res.data)) {
-          this.scrappedIds = res.data.map(s =>
-            s.job_id ? s.job_id + '_job' : s.contest_id + '_contest'
-          );
+          this.scrappedIds = res.data.map(this.getScrapKeyFromResponse).filter(Boolean);
         }
       } catch (e) { this.scrappedIds = []; }
     },
-    async toggleScrap(targetId, type) {
-      if (targetId < 0) {
-        alert('외부 API에서 불러온 대회는 원문 페이지에서 확인해 주세요.');
-        return;
-      }
+    getScrapKeyFromResponse(scrap) {
+      if (scrap.external_id) return `${scrap.scrap_type}:external:${scrap.external_id}`;
+      if (scrap.job_id) return `job:${scrap.job_id}`;
+      if (scrap.contest_id) return `contest:${scrap.contest_id}`;
+      return '';
+    },
+    getScrapKey(item, type) {
+      return item.isExternal ? `${type}:external:${item.id}` : `${type}:${item.id}`;
+    },
+    isScrapped(item, type) {
+      return this.scrappedIds.includes(this.getScrapKey(item, type));
+    },
+    buildScrapPayload(item, type) {
+      return {
+        scrap_type: type,
+        target_id: item.id,
+        title: item.title,
+        subtitle: [item.organizer, item.category, item.target].filter(Boolean).join(' · '),
+        external_url: item.externalUrl,
+        is_external: item.isExternal
+      };
+    },
+    async toggleScrap(item, type) {
       const token = localStorage.getItem('access_token');
       if (!token) {
         alert('로그인 후 이용할 수 있습니다.');
         return;
       }
 
-      const key = `${targetId}_${type}`;
+      const key = this.getScrapKey(item, type);
       const isScrapped = this.scrappedIds.includes(key);
 
       try {
         if (isScrapped) {
+          this.scrappedIds = this.scrappedIds.filter(id => id !== key);
           const res = await api.get('/scraps/');
 
           if (res.data && Array.isArray(res.data)) {
             // 공모전이므로 contest_id로 비교
-            const scrap = res.data.find(s => s.contest_id === targetId);
+            const scrap = res.data.find(s => this.getScrapKeyFromResponse(s) === key);
             if (scrap) {
               await api.delete(`/scraps/${scrap.id}`);
-              this.scrappedIds = this.scrappedIds.filter(id => id !== key);
             }
           }
         } else {
-          await api.post('/scraps/', { scrap_type: type, target_id: targetId });
           this.scrappedIds = [...this.scrappedIds, key];
+          await api.post('/scraps/', this.buildScrapPayload(item, type));
         }
+        window.dispatchEvent(new CustomEvent('scraps-updated'));
       } catch (e) {
         console.error("스크랩 처리 중 에러:", e);
+        await this.fetchMyScraps();
+        alert(e.response?.data?.detail || '스크랩 처리 중 오류가 발생했습니다.');
       }
     }
   }

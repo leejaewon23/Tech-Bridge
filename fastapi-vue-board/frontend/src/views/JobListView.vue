@@ -35,9 +35,9 @@
         :class="{ 'no-link': !job.externalUrl }" :style="{ '--index': index + 2 }" @click="openExternal(job)">
         <div class="card-body">
           <div class="card-top-status">
-            <button class="scrap-btn" :disabled="job.isExternal" @click.stop="toggleScrap(job.id, 'job')"
-              :class="{ scrapped: scrappedIds.includes(job.id + '_job'), disabled: job.isExternal }"
-              :title="job.isExternal ? '외부 API 공고는 상세 페이지에서 확인해 주세요' : '스크랩'">
+            <button class="scrap-btn" @click.stop="toggleScrap(job, 'job')"
+              :class="{ scrapped: isScrapped(job, 'job') }"
+              :title="isScrapped(job, 'job') ? '스크랩 취소' : '스크랩'">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="bookmark-icon">
                 <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
               </svg>
@@ -298,46 +298,65 @@ export default {
       try {
         const res = await api.get('/scraps/');
         if (res.data && Array.isArray(res.data)) {
-          this.scrappedIds = res.data.map(s =>
-            s.job_id ? s.job_id + '_job' : s.contest_id + '_contest'
-          );
+          this.scrappedIds = res.data.map(this.getScrapKeyFromResponse).filter(Boolean);
         }
       } catch (e) { this.scrappedIds = []; }
     },
-    async toggleScrap(targetId, type) {
-      if (targetId < 0) {
-        alert('외부 API에서 불러온 공고는 원문 페이지에서 확인해 주세요.');
-        return;
-      }
+    getScrapKeyFromResponse(scrap) {
+      if (scrap.external_id) return `${scrap.scrap_type}:external:${scrap.external_id}`;
+      if (scrap.job_id) return `job:${scrap.job_id}`;
+      if (scrap.contest_id) return `contest:${scrap.contest_id}`;
+      return '';
+    },
+    getScrapKey(item, type) {
+      return item.isExternal ? `${type}:external:${item.id}` : `${type}:${item.id}`;
+    },
+    isScrapped(item, type) {
+      return this.scrappedIds.includes(this.getScrapKey(item, type));
+    },
+    buildScrapPayload(item, type) {
+      return {
+        scrap_type: type,
+        target_id: item.id,
+        title: item.title,
+        subtitle: [item.company, item.location, item.experience].filter(Boolean).join(' · '),
+        external_url: item.externalUrl,
+        is_external: item.isExternal
+      };
+    },
+    async toggleScrap(item, type) {
       const token = localStorage.getItem('access_token');
       if (!token) {
         alert('로그인 후 이용할 수 있습니다.');
         return;
       }
 
-      const key = `${targetId}_${type}`;
+      const key = this.getScrapKey(item, type);
       const isScrapped = this.scrappedIds.includes(key);
 
       try {
         if (isScrapped) {
+          this.scrappedIds = this.scrappedIds.filter(id => id !== key);
           // 1. 스크랩 취소 로직
           const res = await api.get('/scraps/');
 
           if (res.data && Array.isArray(res.data)) {
             // 채용 공고(job)이므로 job_id로 비교해서 찾음
-            const scrap = res.data.find(s => s.job_id === targetId);
+            const scrap = res.data.find(s => this.getScrapKeyFromResponse(s) === key);
             if (scrap) {
               await api.delete(`/scraps/${scrap.id}`);
-              this.scrappedIds = this.scrappedIds.filter(id => id !== key);
             }
           }
         } else {
-          // 2. 스크랩 추가 로직
-          await api.post('/scraps/', { scrap_type: type, target_id: targetId });
           this.scrappedIds = [...this.scrappedIds, key];
+          // 2. 스크랩 추가 로직
+          await api.post('/scraps/', this.buildScrapPayload(item, type));
         }
+        window.dispatchEvent(new CustomEvent('scraps-updated'));
       } catch (e) {
         console.error("스크랩 처리 중 에러:", e);
+        await this.fetchMyScraps();
+        alert(e.response?.data?.detail || '스크랩 처리 중 오류가 발생했습니다.');
       }
     }
   }
