@@ -4,6 +4,12 @@
       <p class="subtitle">CONTEST & CHALLENGE</p>
       <h1 class="title">🏆 공모전</h1>
       <h3>IT 공모전과 해커톤에 도전하세요!</h3>
+      <!-- 관리자 전용: 공모전 등록 버튼 -->
+      <div v-if="isAdmin" class="admin-toolbar">
+        <RouterLink to="/contests/create" class="admin-create-btn">
+          + 공모전 등록
+        </RouterLink>
+      </div>
     </header>
 
     <div class="filter-wrapper card reveal" style="--index: 1">
@@ -41,8 +47,8 @@
                 <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
               </svg>
             </button>
-            <span class="d-day-tag" :class="{ 'urgent': contest.dDay <= 7 }">
-              {{ contest.dDay === 0 ? '오늘 마감' : `D-${contest.dDay}` }}
+            <span class="d-day-tag" :class="{ 'urgent': calcDDay(contest.deadline) <= 7 }">
+              {{ calcDDay(contest.deadline) === 0 ? '오늘 마감' : calcDDay(contest.deadline) > 0 ? `D-${calcDDay(contest.deadline)}` : `D-${contest.dDay || '?'}` }}
             </span>
             <span class="view-count">조회 {{ (contest.views || 0).toLocaleString() }}</span>
           </div>
@@ -50,76 +56,70 @@
           <div class="main-info-section">
             <div class="company-row">
               <p class="company-name-large">{{ contest.organizer }}</p>
-              <div class="company-logo-small" :style="{ backgroundColor: contest.themeColor || '#ccc' }">
-                <span class="logo-text-small">{{ contest.logoText || 'C' }}</span>
+              <div class="company-logo-small" :style="{ backgroundColor: contest.themeColor || '#8d6e63' }">
+                <span class="logo-text-small">{{ (contest.organizer || 'C').charAt(0) }}</span>
               </div>
             </div>
 
             <h3 class="contest-title">{{ contest.title }}</h3>
 
             <div class="skills-tags">
-              <span v-for="tag in contest.tags" :key="tag" class="skill-badge">
+              <span v-for="tag in (contest.tags || [])" :key="tag" class="skill-badge">
                 #{{ tag }}
               </span>
+              <span v-if="contest.category" class="skill-badge">#{{ contest.category }}</span>
             </div>
           </div>
 
           <div class="card-footer">
             <div class="footer-item">
               <span class="label">총 시상금</span>
-              <span class="value salary">{{ contest.prize }}</span>
+              <span class="value salary">{{ contest.prize || '-' }}</span>
             </div>
             <div class="footer-item">
               <span class="label">참가대상</span>
-              <span class="value">{{ contest.target }}</span>
-            </div>
-            <div class="footer-item">
-              <span class="label">혜택</span>
-              <span class="value">{{ contest.benefit }}</span>
+              <span class="value">{{ contest.target || '-' }}</span>
             </div>
           </div>
         </div>
 
         <div class="card-action">
-          <button class="apply-btn">공모전 상세정보</button>
+          <a v-if="contest.external_url" :href="contest.external_url" target="_blank" class="apply-btn">
+            공모전 상세정보
+          </a>
+          <button v-else class="apply-btn">공모전 상세정보</button>
+
+          <!-- 관리자 전용 버튼 -->
+          <div v-if="isAdmin" class="admin-card-actions">
+            <RouterLink :to="`/contests/${contest.id}/edit`" class="admin-edit-btn">수정</RouterLink>
+            <button class="admin-delete-btn" @click="deleteContest(contest.id, contest.title)">삭제</button>
+          </div>
         </div>
       </div>
+    </div>
+
+    <!-- 데이터 없을 때 -->
+    <div v-if="sortedContests.length === 0 && !loading" class="empty-state">
+      <p>공모전이 없습니다.</p>
+      <RouterLink v-if="isAdmin" to="/contests/create" class="admin-create-btn">+ 첫 공모전 등록하기</RouterLink>
     </div>
   </div>
 </template>
 
 <script>
 import axios from 'axios';
+import { mapState } from 'pinia';
+import { useAuthStore } from '@/stores/auth';
 
 export default {
-  data() {
-    return {
-      scrappedIds: [],
-      currentUserId: null,
-      searchQuery: '',
-      selectedCategory: '전체',
-      categories: ['전체', '기획', '아이디어', '디자인', '개발/SW', '논문/학술'],
-      currentSort: 'popular',
-      contests: [
-        { id: 1, organizer: 'Google', title: '2025 AI/ML 챌린지', dDay: 7, target: '일반인/학생', prize: '총 50,000,000', benefit: '인턴십 기회', views: 1234, date: '2026-04-10', themeColor: '#FEE500', logoText: 'G', tags: ['AI/ML', '딥러닝', 'Python'], category: '개발/SW' },
-        { id: 2, organizer: '네이버', title: '웹서비스 개발 공모전', dDay: 5, target: '일반인/학생', prize: '총 30,000,000', benefit: '입사 지원권', views: 892, date: '2026-04-15', themeColor: '#03C75A', logoText: 'N', tags: ['웹개발', 'React', 'Node.js'], category: '개발/SW' },
-        { id: 3, organizer: '삼성전자', title: '제 8회 삼성 보안 기술 포럼', dDay: 15, target: '대학(원)생', prize: '총 50,000,000', benefit: '채용 가산점', views: 520, date: '2026-04-17', themeColor: '#0747AD', logoText: 'S', tags: ['보안', '해킹', '논문'], category: '논문/학술' },
-        { id: 4, organizer: '과학기술정보통신부', title: '공공데이터 활용 창업경진대회', dDay: 3, target: '전국민', prize: '총 100,000,000', benefit: '창업 지원', views: 410, date: '2026-04-16', themeColor: '#1e3a8a', logoText: 'G', tags: ['창업', '공공데이터', '기획'], category: '기획' },
-        { id: 5, organizer: '카카오', title: 'Kakao Arena: 쇼핑 추천 시스템', dDay: 20, target: '일반인/학생', prize: '총 20,000,000', benefit: '인턴십 기회', views: 730, date: '2026-04-10', themeColor: '#FEE500', logoText: 'K', tags: ['추천시스템', '데이터분석'], category: '개발/SW' },
-      ]
-    }
-  },
   computed: {
+    ...mapState(useAuthStore, ['isAdmin']),
     filteredContests() {
       if (!this.contests || !Array.isArray(this.contests)) return [];
       let list = [...this.contests];
-
-      // 카테고리 필터링
       if (this.selectedCategory !== '전체') {
         list = list.filter(item => item.category === this.selectedCategory);
       }
-
-      // 검색어 필터링
       if (this.searchQuery) {
         const q = this.searchQuery.toLowerCase();
         list = list.filter(c =>
@@ -132,31 +132,31 @@ export default {
     },
     sortedContests() {
       let list = [...this.filteredContests];
-
       if (this.currentSort === 'popular') {
-        // 인기순 (조회수 기준)
         list.sort((a, b) => (b.views || 0) - (a.views || 0));
       } else if (this.currentSort === 'latest') {
-        // 최신순 (날짜 기준)
-        list.sort((a, b) => new Date(b.date || 0) - new Date(a.date || 0));
+        list.sort((a, b) => new Date(b.created_at || b.date || 0) - new Date(a.created_at || a.date || 0));
       } else if (this.currentSort === 'prize') {
-        // 상금순 정렬 로직 수정
-        list.sort((a, b) => {
-          // '5,000만원' 같은 문자열에서 숫자만 추출하는 함수
-          const getPrizeNumber = (prizeStr) => {
-            if (!prizeStr) return 0;
-            // 숫자가 아닌 모든 문자(쉼표, 만원 등)를 제거하고 숫자로 변환
-            const num = parseInt(prizeStr.toString().replace(/[^0-9]/g, ''));
-            return isNaN(num) ? 0 : num;
-          };
-
-          const prizeA = getPrizeNumber(a.prize);
-          const prizeB = getPrizeNumber(b.prize);
-
-          return prizeB - prizeA; // 상금이 큰 순서대로(내림차순)
-        });
+        const getPrize = (str) => {
+          if (!str) return 0;
+          const num = parseInt(str.toString().replace(/[^0-9]/g, ''));
+          return isNaN(num) ? 0 : num;
+        };
+        list.sort((a, b) => getPrize(b.prize) - getPrize(a.prize));
       }
       return list;
+    }
+  },
+  data() {
+    return {
+      scrappedIds: [],
+      currentUserId: null,
+      searchQuery: '',
+      selectedCategory: '전체',
+      categories: ['전체', '기획', '아이디어', '디자인', '개발/SW', '논문/학술'],
+      currentSort: 'popular',
+      loading: false,
+      contests: [],
     }
   },
   mounted() {
@@ -165,6 +165,7 @@ export default {
         try {
           this.initReveal();
           await Promise.allSettled([
+            this.fetchContests(),
             this.fetchCurrentUser(),
             this.fetchMyScraps()
           ]);
@@ -175,24 +176,35 @@ export default {
     });
   },
   methods: {
+    calcDDay(deadline) {
+      if (!deadline) return 999;
+      const diff = new Date(deadline) - new Date();
+      return Math.ceil(diff / (1000 * 60 * 60 * 24));
+    },
     initReveal() {
       const observerCallback = (entries) => {
         entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("is-visible");
-          }
+          if (entry.isIntersecting) entry.target.classList.add("is-visible");
         });
       };
       const observer = new IntersectionObserver(observerCallback, { threshold: 0.1 });
-
-      // .reveal(헤더, 검색창) + .card-hidden(카드) 둘 다 감지
       const targets = document.querySelectorAll(".reveal, .card-hidden");
-
       if (targets.length === 0) {
         setTimeout(() => this.initReveal(), 200);
         return;
       }
       targets.forEach((el) => observer.observe(el));
+    },
+    async fetchContests() {
+      this.loading = true;
+      try {
+        const res = await axios.get('http://localhost:8000/contests/?limit=50');
+        this.contests = res.data;
+      } catch (e) {
+        console.error("공모전 로드 실패:", e);
+      } finally {
+        this.loading = false;
+      }
     },
     async fetchCurrentUser() {
       const token = localStorage.getItem('access_token');
@@ -224,18 +236,14 @@ export default {
         alert('로그인 후 이용할 수 있습니다.');
         return;
       }
-
       const key = `${targetId}_${type}`;
       const isScrapped = this.scrappedIds.includes(key);
-
       try {
         if (isScrapped) {
           const res = await axios.get('http://localhost:8000/scraps/', {
             headers: { Authorization: `Bearer ${token}` }
           });
-
           if (res.data && Array.isArray(res.data)) {
-            // 공모전이므로 contest_id로 비교
             const scrap = res.data.find(s => s.contest_id === targetId);
             if (scrap) {
               await axios.delete(`http://localhost:8000/scraps/${scrap.id}`, {
@@ -254,6 +262,19 @@ export default {
       } catch (e) {
         console.error("스크랩 처리 중 에러:", e);
       }
+    },
+    async deleteContest(contestId, contestTitle) {
+      if (!confirm(`"${contestTitle}" 공모전을 삭제하시겠습니까?`)) return;
+      const token = localStorage.getItem('access_token');
+      try {
+        await axios.delete(`http://localhost:8000/contests/${contestId}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        this.contests = this.contests.filter(c => c.id !== contestId);
+        alert('공모전이 삭제되었습니다.');
+      } catch (e) {
+        alert(e.response?.data?.detail || '삭제에 실패했습니다.');
+      }
     }
   }
 }
@@ -267,18 +288,75 @@ export default {
   font-family: 'Pretendard', sans-serif;
 }
 
-.title {
-  font-size: 34px;
-  font-weight: 800;
-  color: #1a1a1a;
-  margin-bottom: 5px;
+/* 관리자 툴바 */
+.admin-toolbar { margin-top: 20px; }
+
+.admin-create-btn {
+  display: inline-block;
+  padding: 12px 24px;
+  background: #5d4037;
+  color: white;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: background 0.2s;
 }
 
-.subtitle {
-  color: #a68b6a;
-  font-weight: 700;
-  margin-bottom: 10px;
+.admin-create-btn:hover { background: #3e2723; }
+
+/* 관리자 카드 버튼 */
+.admin-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
 }
+
+.admin-edit-btn {
+  flex: 1;
+  padding: 10px;
+  background: #fff8f0;
+  color: #e65100;
+  border: 1px solid #ffcc80;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: all 0.2s;
+}
+
+.admin-edit-btn:hover { background: #ffe0b2; }
+
+.admin-delete-btn {
+  flex: 1;
+  padding: 10px;
+  background: #fff5f5;
+  color: #c62828;
+  border: 1px solid #ffcdd2;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.admin-delete-btn:hover { background: #ffcdd2; }
+
+.empty-state {
+  text-align: center;
+  padding: 80px 20px;
+  color: #aaa;
+  font-size: 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+}
+
+/* 기존 스타일 */
+.title { font-size: 34px; font-weight: 800; color: #1a1a1a; margin-bottom: 5px; }
+.subtitle { color: #a68b6a; font-weight: 700; margin-bottom: 10px; }
 
 .filter-wrapper {
   display: flex;
@@ -308,56 +386,27 @@ export default {
   outline: none;
 }
 
-.sort-options {
-  white-space: nowrap;
-  font-size: 14px;
-  color: #bbb;
-}
+.sort-options { white-space: nowrap; font-size: 14px; color: #bbb; }
+.sort-options span { cursor: pointer; margin: 0 10px; }
+.sort-options span.active { color: #5d4037; font-weight: 700; }
 
-.sort-options span {
-  cursor: pointer;
-  margin: 0 10px;
-}
-
-.sort-options span.active {
-  color: #5d4037;
-  font-weight: 700;
-}
-
-.contest-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 25px;
-
-}
+.contest-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 25px; }
 
 .card {
   background: white;
   border-radius: 28px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.03);
-  /* 부드러운 변화를 위해 반드시 필요 (0.3초 동안 부드럽게) */
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-
-  /* 마우스 커서 모양 변경 */
   cursor: pointer;
 }
 
 .card:hover {
-  /* 1.03배로 살짝 확대 (너무 크면 옆 카드와 겹치니 적당하게) */
   transform: translateY(-8px) scale(1.03);
-
-  /* 그림자를 더 진하게 해서 붕 떠 있는 느낌 주기 */
   box-shadow: 0 15px 30px rgba(0, 0, 0, 0.12);
-
-  /* 선택되었다는 느낌을 주기 위해 테두리 색상 강조 (선택 사항) */
   border-color: #5d4037;
 }
 
-.category-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+.category-row { display: flex; flex-wrap: wrap; gap: 8px; }
 
 .tag-btn {
   padding: 8px 18px;
@@ -369,15 +418,9 @@ export default {
   cursor: pointer;
 }
 
-.tag-btn.active {
-  background: #5d4037;
-  color: white;
-  border-color: #5d4037;
-}
+.tag-btn.active { background: #5d4037; color: white; border-color: #5d4037; }
 
-.card-body {
-  padding: 35px;
-}
+.card-body { padding: 35px; }
 
 .card-top-status {
   display: flex;
@@ -396,93 +439,43 @@ export default {
   font-weight: 800;
 }
 
-.d-day-tag.urgent {
-  background: #ffebee;
-  color: #e53935;
-}
+.d-day-tag.urgent { background: #ffebee; color: #e53935; }
+.view-count { font-size: 12px; color: #ccc; }
 
-.view-count {
-  font-size: 12px;
-  color: #ccc;
-}
-
-.company-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin-bottom: 8px;
-}
-
-.company-name-large {
-  font-size: 26px;
-  font-weight: 800;
-  color: #1a1a1a;
-}
+.company-row { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }
+.company-name-large { font-size: 26px; font-weight: 800; color: #1a1a1a; }
 
 .company-logo-small {
-  width: 32px;
-  height: 32px;
+  width: 32px; height: 32px;
   border-radius: 8px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  display: flex; align-items: center; justify-content: center;
 }
 
-.logo-text-small {
-  color: white;
-  font-size: 16px;
-  font-weight: 800;
-}
-
-.contest-title {
-  font-size: 19px;
-  font-weight: 700;
-  color: #5d4037;
-  margin-bottom: 12px;
-}
+.logo-text-small { color: white; font-size: 16px; font-weight: 800; }
+.contest-title { font-size: 19px; font-weight: 700; color: #5d4037; margin-bottom: 12px; }
 
 .skill-badge {
-  font-size: 12px;
-  color: #a68b6a;
-  background: #fdfaf7;
-  padding: 2px 8px;
-  border-radius: 4px;
-  margin-right: 5px;
+  font-size: 12px; color: #a68b6a;
+  background: #fdfaf7; padding: 2px 8px;
+  border-radius: 4px; margin-right: 5px;
 }
 
 .card-footer {
-  display: flex;
-  gap: 30px;
+  display: flex; gap: 30px;
   padding-top: 20px;
   border-top: 1px solid #f5f5f5;
   margin-top: 20px;
 }
 
-.footer-item {
-  display: flex;
-  flex-direction: column;
-}
+.footer-item { display: flex; flex-direction: column; }
+.label { font-size: 11px; color: #bbb; }
+.value { font-size: 14px; color: #555; font-weight: 600; }
+.salary { color: #5d4037; }
 
-.label {
-  font-size: 11px;
-  color: #bbb;
-}
-
-.value {
-  font-size: 14px;
-  color: #555;
-  font-weight: 600;
-}
-
-.salary {
-  color: #5d4037;
-}
-
-.card-action {
-  padding: 0 35px 35px 35px;
-}
+.card-action { padding: 0 35px 35px 35px; }
 
 .apply-btn {
+  display: block;
   width: 100%;
   background: #f8f6f3;
   border: none;
@@ -491,88 +484,50 @@ export default {
   color: #5d4037;
   font-weight: 700;
   cursor: pointer;
+  text-align: center;
+  text-decoration: none;
+  font-size: 15px;
+  box-sizing: border-box;
 }
 
-.apply-btn:hover {
-  background: #5d4037;
-  color: white;
-}
+.apply-btn:hover { background: #5d4037; color: white; }
 
-/* 배경과 테두리를 없앤 스크랩 버튼 */
 .scrap-btn {
-  background: none;
-  border: none;
-  outline: none;
-  cursor: pointer;
-  padding: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  background: none; border: none; outline: none;
+  cursor: pointer; padding: 0;
+  display: flex; align-items: center; justify-content: center;
   transition: transform 0.2s ease;
   margin-right: auto;
-  /* 기존처럼 왼쪽 정렬 유지 */
 }
 
-/* 호버 시 살짝 커지는 효과 */
-.scrap-btn:hover {
-  transform: scale(1.1);
-}
+.scrap-btn:hover { transform: scale(1.1); }
 
-/* 북마크 아이콘 기본 스타일 */
 .bookmark-icon {
-  width: 24px;
-  height: 24px;
-  fill: none;
-  stroke: #ccc;
-  stroke-width: 2;
+  width: 24px; height: 24px;
+  fill: none; stroke: #ccc; stroke-width: 2;
   transition: all 0.3s ease;
 }
 
-/* 스크랩 활성화 상태 */
-.scrapped .bookmark-icon {
-  fill: #5d4037;
-  stroke: #5d4037;
-}
+.scrapped .bookmark-icon { fill: #5d4037; stroke: #5d4037; }
+.scrap-btn:hover .bookmark-icon { stroke: #5d4037; }
 
-/* 호버 시 테두리 색상 변경 */
-.scrap-btn:hover .bookmark-icon {
-  stroke: #5d4037;
-}
-
-/* Reveal 애니메이션 */
 .reveal {
-  opacity: 0;
-  transform: translateY(2rem);
+  opacity: 0; transform: translateY(2rem);
   filter: blur(8px);
   transition: all 0.9s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.reveal.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-  filter: blur(0);
-}
+.reveal.is-visible { opacity: 1; transform: translateY(0); filter: blur(0); }
 
-/* 카드 전용 애니메이션 (기존 .reveal은 건드리지 않음) */
 .card-hidden {
-  opacity: 0;
-  transform: translateY(2rem);
-  filter: blur(8px);
-  /* reveal 애니메이션 + hover 애니메이션 동시에 선언 */
+  opacity: 0; transform: translateY(2rem); filter: blur(8px);
   transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
     filter 0.9s cubic-bezier(0.16, 1, 0.3, 1),
     transform 0.9s cubic-bezier(0.16, 1, 0.3, 1),
-    box-shadow 0.3s ease,
-    border-color 0.3s ease;
+    box-shadow 0.3s ease, border-color 0.3s ease;
 }
 
-.card-hidden.is-visible {
-  opacity: 1;
-  transform: translateY(0);
-  filter: blur(0);
-}
-
-/* hover는 카드가 나타난 후에만 동작 */
+.card-hidden.is-visible { opacity: 1; transform: translateY(0); filter: blur(0); }
 .card-hidden.is-visible:hover {
   transform: translateY(-8px) scale(1.03);
   box-shadow: 0 15px 30px rgba(0, 0, 0, 0.12);
@@ -580,8 +535,6 @@ export default {
 }
 
 @media (max-width: 900px) {
-  .contest-grid {
-    grid-template-columns: 1fr;
-  }
+  .contest-grid { grid-template-columns: 1fr; }
 }
 </style>

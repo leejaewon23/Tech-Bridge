@@ -144,6 +144,10 @@
             이미 계정이 있으신가요?
             <RouterLink to="/login">로그인으로 이동</RouterLink>
           </p>
+          <p class="auth-switch admin-register-link">
+            관리자 계정이 필요하신가요?
+            <RouterLink to="/admin/register">관리자 회원가입 →</RouterLink>
+          </p>
         </div>
       </article>
     </section>
@@ -194,13 +198,6 @@ const showPassword = ref(false)
 const showPasswordConfirm = ref(false)
 const loading = ref(false)
 const serverError = ref('')
-
-function getErrorMessage(err, fallback) {
-  const detail = err.response?.data?.detail
-  if (typeof detail === 'string') return detail
-  if (Array.isArray(detail)) return detail.map((item) => item.msg).filter(Boolean).join(', ') || fallback
-  return fallback
-}
 
 function validate() {
   let valid = true
@@ -254,7 +251,7 @@ async function handleRegister() {
     await authStore.login(form.email, form.password)
     router.push('/')
   } catch (err) {
-    serverError.value = getErrorMessage(err, '회원가입에 실패했습니다. 다시 시도해주세요.')
+    serverError.value = err.response?.data?.detail || '회원가입에 실패했습니다. 다시 시도해주세요.'
   } finally {
     loading.value = false
   }
@@ -572,6 +569,15 @@ async function handleRegister() {
   color: var(--color-accent);
   font-weight: 700;
   text-decoration: none;
+}
+
+.admin-register-link {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+.admin-register-link a {
+  font-size: 0.85rem;
 }
 
 @keyframes spin {

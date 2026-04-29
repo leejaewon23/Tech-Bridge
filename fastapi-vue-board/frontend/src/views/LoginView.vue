@@ -110,6 +110,8 @@
             <button class="text-link" @click="openModal('findId')">아이디 찾기</button>
             <span class="separator" />
             <button class="text-link" @click="openModal('findPassword')">비밀번호 재설정</button>
+            <span class="separator" />
+            <RouterLink to="/admin/register" class="text-link admin-reg-link">관리자 회원가입</RouterLink>
           </div>
 
           <p class="auth-switch">
@@ -259,13 +261,6 @@ const showPassword = ref(false)
 const loading = ref(false)
 const serverError = ref('')
 
-function getErrorMessage(err, fallback) {
-  const detail = err.response?.data?.detail
-  if (typeof detail === 'string') return detail
-  if (Array.isArray(detail)) return detail.map((item) => item.msg).filter(Boolean).join(', ') || fallback
-  return fallback
-}
-
 function validate() {
   let valid = true
   errors.email = ''
@@ -289,7 +284,7 @@ async function handleLogin() {
     await authStore.login(form.email, form.password)
     router.push('/')
   } catch (err) {
-    serverError.value = getErrorMessage(err, '로그인에 실패했습니다. 다시 시도해주세요.')
+    serverError.value = err.response?.data?.detail || '로그인에 실패했습니다. 다시 시도해주세요.'
   } finally {
     loading.value = false
   }
@@ -651,6 +646,11 @@ async function handleResetPassword() {
   color: var(--color-muted);
   font-size: 0.88rem;
   font-weight: 600;
+}
+
+.admin-reg-link {
+  text-decoration: none;
+  color: #835d43;
 }
 
 .message {

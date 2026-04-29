@@ -14,8 +14,10 @@ const router = createRouter({
     { path: '/jobs', name: 'jobs', component: JobListView },
     { path: '/contests', name: 'contests', component: ContestListView },
     { path: '/posts', name: 'posts', component: PostView },
-    { path: '/posts/create', name: 'post-create', component: PostCreateView, meta: { requiresAuth: true } }, // 글쓰기는 로그인이 필요하겠죠?
+    { path: '/posts/create', name: 'post-create', component: PostCreateView, meta: { requiresAuth: true } },
     { path: '/community', name: 'community', component: CommunityView },
+
+    // 인증 관련
     {
       path: '/login',
       name: 'login',
@@ -29,6 +31,12 @@ const router = createRouter({
       meta: { guestOnly: true },
     },
     {
+      path: '/admin/register',
+      name: 'admin-register',
+      component: () => import('../views/AdminRegisterView.vue'),
+      meta: { guestOnly: true },
+    },
+    {
       path: '/profile',
       name: 'profile',
       component: () => import('../views/ProfileView.vue'),
@@ -37,7 +45,44 @@ const router = createRouter({
     {
       path: '/posts/:id',
       name: 'PostDetail',
-      component: () => import('../views/PostDetailView.vue')
+      component: () => import('../views/PostDetailView.vue'),
+    },
+    {
+      path: '/faq',
+      name: 'faq',
+      component: () => import('../views/AiChatView.vue'),
+    },
+
+    // 관리자 전용
+    {
+      path: '/admin',
+      name: 'admin',
+      component: () => import('../views/AdminView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
+      path: '/jobs/create',
+      name: 'job-create',
+      component: () => import('../views/JobFormView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
+      path: '/jobs/:id/edit',
+      name: 'job-edit',
+      component: () => import('../views/JobFormView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
+      path: '/contests/create',
+      name: 'contest-create',
+      component: () => import('../views/ContestFormView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
+    },
+    {
+      path: '/contests/:id/edit',
+      name: 'contest-edit',
+      component: () => import('../views/ContestFormView.vue'),
+      meta: { requiresAuth: true, requiresAdmin: true },
     },
   ],
 })
@@ -46,6 +91,7 @@ router.beforeEach((to) => {
   const authStore = useAuthStore()
   if (to.meta.guestOnly && authStore.isLoggedIn) return { name: 'home' }
   if (to.meta.requiresAuth && !authStore.isLoggedIn) return { name: 'login' }
+  if (to.meta.requiresAdmin && !authStore.isAdmin) return { name: 'home' }
 })
 
 export default router
