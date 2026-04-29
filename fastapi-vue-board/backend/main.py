@@ -7,11 +7,15 @@ from fastapi.staticfiles import StaticFiles
 
 import app.models  # noqa: F401 - register SQLAlchemy models before create_all
 from app.database import init_db
-from app.routers import auth, post, comment, interaction, job, contest, scrap, admin, chat, notification, report, community
+from app.routers import auth, post, comment, interaction, job, contest, scrap, admin, chat, notification, report, community, faq
+from app.services.ai_service import ai_service
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await init_db()  # 서버 시작 시 테이블 자동 생성
+    # AI 모델 미리 로드
+    import asyncio
+    asyncio.create_task(asyncio.to_thread(ai_service.load_models))
     yield
 
 app = FastAPI(title="DevCareer API", lifespan=lifespan)
@@ -40,6 +44,7 @@ app.include_router(chat.router)
 app.include_router(notification.router)
 app.include_router(report.router)
 app.include_router(community.router)
+app.include_router(faq.router)
 
 @app.get("/")
 def health_check():

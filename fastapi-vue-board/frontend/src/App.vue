@@ -5,6 +5,7 @@
     <div class="noise-layer" />
     <Navbar />
     <RouterView />
+    <ChatWidget />
     <footer class="footer-wrapper">
     <div class="footer-inner">
       <div class="footer-content">
@@ -57,6 +58,7 @@
 <script setup>
 import { RouterView } from 'vue-router'
 import Navbar from './components/Navbar.vue'
+import ChatWidget from './components/ChatWidget.vue'
 </script>
 
 <style scoped>

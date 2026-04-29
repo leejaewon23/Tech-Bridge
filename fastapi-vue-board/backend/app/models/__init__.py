@@ -1,3 +1,4 @@
+from app.models.faq import FAQ
 from app.models.chat import ChatMember, ChatMessage, ChatRoom
 from app.models.comment import Comment
 from app.models.community import Community, CommunityComment, CommunityParticipant
@@ -23,6 +24,7 @@ __all__ = [
     "CommunityLike",
     "CommunityParticipant",
     "Contest",
+    "FAQ",
     "Job",
     "Notification",
     "PasswordResetToken",

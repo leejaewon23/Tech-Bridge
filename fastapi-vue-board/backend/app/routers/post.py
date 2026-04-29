@@ -79,6 +79,8 @@ async def get_post(post_id: int, db: AsyncSession = Depends(get_db)):
     await db.refresh(post)
     return post
 
+from app.services.ai_service import ai_service
+
 # 3. 게시글 작성 (POST)
 @router.post("/", response_model=PostResponse)
 async def create_post(
@@ -89,7 +91,19 @@ async def create_post(
     if current_user.is_suspended:
         raise HTTPException(status_code=403, detail="정지된 계정은 게시글을 작성할 수 없습니다.")
     
-    post = Post(**data.model_dump(), author_id=current_user.id)
+    # 비속어/공격성 체크
+    censorship_result = ai_service.check_censorship(f"{data.title} {data.content}")
+    if censorship_result['is_offensive']:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"부적절한 표현이 감지되었습니다. (감지된 라벨: {censorship_result['label']})"
+        )
+    
+    post_data = data.model_dump()
+    # author_id가 data에 포함되어 있다면 제거하여 중복 방지
+    post_data.pop('author_id', None)
+    
+    post = Post(**post_data, author_id=current_user.id)
     db.add(post)
     await db.commit()
     await db.refresh(post)

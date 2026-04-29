@@ -14,6 +14,8 @@ from app.routers.notification import create_notification
 router = APIRouter(prefix="/comments", tags=["Comments"])
 
 
+from app.services.ai_service import ai_service
+
 # 1. 댓글 작성
 @router.post("/posts/{post_id}", response_model=CommentResponse)
 async def create_comment(
@@ -24,6 +26,14 @@ async def create_comment(
 ):
     if current_user.is_suspended:
         raise HTTPException(status_code=403, detail="정지된 계정은 댓글을 작성할 수 없습니다.")
+
+    # 비속어/공격성 체크
+    censorship_result = ai_service.check_censorship(comment.content)
+    if censorship_result['is_offensive']:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"부적절한 표현이 감지되었습니다. (감지된 라벨: {censorship_result['label']})"
+        )
 
     # 여기서 user_id는 로그인한 유저(current_user.id)를 사용합니다.
     new_comment = Comment(
@@ -90,6 +100,14 @@ async def update_comment(
         raise HTTPException(status_code=404, detail="댓글을 찾을 수 없습니다.")
     if target_comment.user_id != current_user.id:
         raise HTTPException(status_code=403, detail="본인 댓글만 수정할 수 있습니다.")
+
+    # 비속어/공격성 체크
+    censorship_result = ai_service.check_censorship(comment_update.content)
+    if censorship_result['is_offensive']:
+        raise HTTPException(
+            status_code=400, 
+            detail=f"부적절한 표현이 감지되었습니다. (감지된 라벨: {censorship_result['label']})"
+        )
 
     target_comment.content = comment_update.content
     await db.commit()
