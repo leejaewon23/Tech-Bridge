@@ -4,9 +4,22 @@
     <header class="post-header reveal" style="--index: 0">
       <p class="subtitle" v-if="post.job_category">{{ post.job_category }} / {{ post.region }}</p>
       <p class="subtitle" v-else>COMMUNITY BOARD</p>
-      <h1 class="title">{{ post.title }}</h1>
+      <div class="title-row">
+        <h1 class="title">{{ post.title }}</h1>
+        <!-- ★ 메시지 보내기 버튼 추가 -->
+        <button 
+          v-if="currentUserId && post.author_id && post.author_id !== currentUserId" 
+          class="msg-action-btn"
+          @click="startChat"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          메시지 보내기
+        </button>
+      </div>
       <div class="post-meta">
-        <span>작성자: {{ post.author_id }}</span>
+        <span>작성자: {{ post.author_name || post.author_id }}</span>
         <span class="divider">|</span>
         <span>작성일: {{ formatDate(post.created_at) }}</span>
         <span class="divider">|</span>
@@ -38,8 +51,8 @@
         <div class="comment-input-box">
           <textarea v-model="newComment" placeholder="댓글을 남겨보세요." rows="3"></textarea>
           <div class="comment-actions">
-            <button class="submit-comment-btn" @click="submitComment" :disabled="!newComment.trim()">
-              등록
+            <button class="submit-comment-btn" @click="submitComment" :disabled="!newComment.trim() || isSubmittingComment">
+              {{ isSubmittingComment ? '등록 중...' : '등록' }}
             </button>
           </div>
         </div>
@@ -47,11 +60,11 @@
         <div class="comment-list">
           <div v-for="comment in comments" :key="comment.id" class="comment-item">
             <div class="comment-avatar">
-              <div class="avatar-placeholder">{{ comment.author_id ? String(comment.author_id).charAt(0) : 'U' }}</div>
+              <div class="avatar-placeholder">{{ comment.author_name ? comment.author_name[0] : 'U' }}</div>
             </div>
             <div class="comment-content">
               <div class="comment-header">
-                <span class="comment-author">User_{{ comment.author_id }}</span>
+                <span class="comment-author">{{ comment.author_name || 'User_' + comment.user_id }}</span>
                 <span class="comment-date">{{ formatDate(comment.created_at) }}</span>
               </div>
               <p class="comment-text">{{ comment.content }}</p>
@@ -69,45 +82,54 @@
       <button class="back-btn" @click="goBack">목록으로</button>
     </div>
 
+    <!-- 비속어 안내 모달 -->
+    <CensorshipModal 
+      :show="showCensorshipModal" 
+      :detail="censorshipDetail" 
+      @close="showCensorshipModal = false" 
+    />
+
   </div>
 </template>
 
 <script>
-import axios from 'axios';
+import api from '@/api/axios';
+import CensorshipModal from '@/components/CensorshipModal.vue';
 
 export default {
+  components: {
+    CensorshipModal
+  },
   data() {
     return {
       post: {},
-
-      // 새로 추가된 데이터 상태
-      comments: [],      // 댓글 목록 배열
-      newComment: '',    // 새로 작성할 댓글 내용
-      likeCount: 0,      // 좋아요 개수
-      isLiked: false,    // 현재 사용자의 좋아요 여부
+      comments: [],
+      newComment: '',
+      likeCount: 0,
+      isLiked: false,
       currentUserId: null,
+      isSubmittingComment: false,
+      showCensorshipModal: false,
+      censorshipDetail: ''
     };
   },
   async created() {
     await this.fetchPostDetail();
-    // 실제 서버가 준비되면 아래 주석을 풀고 사용하세요.
-    await this.fetchCurrentUser();  // ← 이게 있어야 해요
-
-    // await this.fetchComments();
+    await this.fetchCurrentUser();
+    await this.fetchComments();
     await this.fetchLikeStatus();
   },
   methods: {
     async fetchPostDetail() {
       const postId = this.$route.params.id;
       try {
-        const response = await axios.get(`http://localhost:8000/posts/${postId}`);
+        const response = await api.get(`/posts/${postId}`);
         this.post = response.data;
       } catch (error) {
         console.error("게시글 로드 오류:", error);
       }
     },
 
-    // 날짜 포맷
     formatDate(dateString) {
       if (!dateString) return '';
       const date = new Date(dateString);
@@ -117,114 +139,120 @@ export default {
       this.$router.push('/posts');
     },
 
-    // ========== 새로 추가된 메서드들 ==========
-
-    // 서버에서 댓글 목록 가져오기 (API 연동 시 사용)
     async fetchComments() {
       try {
-        const response = await axios.get(`http://localhost:8000/posts/${this.$route.params.id}/comments`);
+        const response = await api.get(`/comments/posts/${this.$route.params.id}`);
         this.comments = response.data;
       } catch (error) {
         console.error("댓글 불러오기 실패:", error);
       }
     },
 
-    // 좋아요 토글 (프론트엔드 단독 시뮬레이션 포함)
     async toggleLike() {
-      console.log("currentUserId:", this.currentUserId);  // ← 추가
       const token = localStorage.getItem('access_token');
       if (!token) {
         alert("로그인 후 이용할 수 있습니다.");
         return;
       }
 
-      // 현재 유저 id 가져오기 (data에 userId가 있어야 해요)
       const userId = this.currentUserId;
+      const originalLiked = this.isLiked;
+      const originalCount = this.likeCount;
 
       this.isLiked = !this.isLiked;
       this.likeCount += this.isLiked ? 1 : -1;
 
       try {
         if (this.isLiked) {
-          // 좋아요 추가
-          await axios.post(
-            `http://localhost:8000/interactions/${this.$route.params.id}/likes`,
-            { user_id: userId }
-          );
+          await api.post(`/interactions/${this.$route.params.id}/likes`, { user_id: userId });
         } else {
-          // 좋아요 취소
-          await axios.delete(
-            `http://localhost:8000/interactions/${this.$route.params.id}/likes/${userId}`
-          );
+          await api.delete(`/interactions/${this.$route.params.id}/likes/${userId}`);
         }
       } catch (error) {
         console.error("좋아요 처리 실패:", error);
-        this.isLiked = !this.isLiked;
-        this.likeCount += this.isLiked ? 1 : -1;
+        this.isLiked = originalLiked;
+        this.likeCount = originalCount;
       }
     },
 
-    // 현재 로그인 유저 정보 가져오기
     async fetchCurrentUser() {
       const token = localStorage.getItem('access_token');
       if (!token) return;
       try {
-        const res = await axios.get('http://localhost:8000/auth/me', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const res = await api.get('/auth/me');
         this.currentUserId = res.data.id;
       } catch (e) {
         console.error("유저 정보 로드 실패:", e);
       }
     },
 
-    // 현재 유저의 좋아요 여부 + 좋아요 수 가져오기
     async fetchLikeStatus() {
       const postId = this.$route.params.id;
       try {
-        // 좋아요 수는 post 데이터에서 가져오기
-        this.likeCount = this.post.like_count || 0;
-
-        // 현재 유저가 좋아요 눌렀는지 확인
+        this.likeCount = this.post.view_count || 0; // 임시로 view_count 사용 중이라면 유지
         if (!this.currentUserId) return;
-        const res = await axios.get(
-          `http://localhost:8000/interactions/${postId}/likes/${this.currentUserId}`
-        );
+        const res = await api.get(`/interactions/${postId}/likes/${this.currentUserId}`);
         this.isLiked = res.data.liked;
       } catch (e) {
         this.isLiked = false;
       }
     },
 
-    // 댓글 등록
     async submitComment() {
       if (!this.newComment.trim()) return;
 
-      const payload = {
-        content: this.newComment,
-        author_id: 1 // 테스트용 고정 ID
-      };
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        alert("로그인 후 이용할 수 있습니다.");
+        this.$router.push('/login');
+        return;
+      }
 
+      this.isSubmittingComment = true;
       try {
-        // API 연동 전 화면 테스트용 코드
-        this.comments.push({
-          id: Date.now(),
-          content: this.newComment,
-          author_id: 1,
-          created_at: new Date().toISOString()
+        await api.post(`/comments/posts/${this.$route.params.id}`, {
+          content: this.newComment
         });
-        this.newComment = ''; // 입력창 초기화
-
-        // TODO: API가 준비되면 아래 코드로 대체하세요.
-        /*
-        const response = await axios.post(`http://localhost:8000/posts/${this.$route.params.id}/comments`, payload);
-        this.comments.push(response.data);
         this.newComment = '';
-        */
+        await this.fetchComments(); // 목록 새로고침
       } catch (error) {
         console.error("댓글 등록 실패:", error);
-        alert("댓글 등록에 실패했습니다.");
+        const detail = error.response?.data?.detail;
+        
+        if (error.response?.status === 400 && typeof detail === 'string' && detail.includes("부적절한")) {
+          this.censorshipDetail = detail;
+          this.showCensorshipModal = true;
+        } else {
+          alert("댓글 등록에 실패했습니다.");
+        }
+      } finally {
+        this.isSubmittingComment = false;
       }
+    },
+
+    async startChat() {
+        const token = localStorage.getItem('access_token');
+        if (!token) {
+            alert("로그인 후 메시지를 보낼 수 있습니다.");
+            this.$router.push('/login');
+            return;
+        }
+
+        try {
+            // 1. 이미 방이 있는지 확인하거나 새로 생성
+            // 백엔드 /chat/rooms 에 POST 하여 1:1 방 생성 요청
+            const res = await api.post('/chat/rooms', {
+                name: `${this.post.author_name}님과의 대화`,
+                type: 'direct',
+                member_ids: [this.post.author_id]
+            });
+            
+            // 2. 생성되거나 조회된 방 ID를 가지고 채팅 페이지로 이동
+            this.$router.push({ path: '/chat', query: { room: res.data.id } });
+        } catch (err) {
+            console.error("채팅 시작 실패:", err);
+            alert("상대방과 연결할 수 없습니다.");
+        }
     }
   }
 };
@@ -245,6 +273,38 @@ export default {
   padding-bottom: 30px;
 }
 
+.title-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 20px;
+  margin-bottom: 20px;
+}
+
+.msg-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 18px;
+  background: #fdf5f0;
+  border: 1.5px solid #ebdccf;
+  border-radius: 12px;
+  color: #835d43;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  flex-shrink: 0;
+  margin-top: 5px;
+}
+
+.msg-action-btn:hover {
+  background: #835d43;
+  color: white;
+  border-color: #835d43;
+  transform: translateY(-2px);
+}
+
 .subtitle {
   color: #a68b6a;
   font-size: 14px;
@@ -257,8 +317,8 @@ export default {
   font-size: 38px;
   font-weight: 800;
   color: #1a1a1a;
-  margin-bottom: 20px;
   line-height: 1.3;
+  flex: 1;
 }
 
 .post-meta {

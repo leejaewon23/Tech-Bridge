@@ -275,18 +275,24 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { nextTick, onBeforeUnmount, onMounted, ref, computed } from 'vue'
+import { RouterLink, useRouter } from 'vue-router'
+import api from '@/api/axios'
 
+const router = useRouter()
 const searchQuery = ref('')
 
 const popularTags = ['JWT 인증', 'DB 설계', 'React CRUD', '백엔드 채용', 'AI 공모전']
 
-const heroMetrics = [
-  { label: '오늘 열린 포지션', value: '128', detail: '백엔드와 프론트엔드 중심으로 빠르게 갱신' },
-  { label: '이번 주 마감 공모전', value: '07', detail: '마감 임박 공모전만 따로 추려서 확인 가능' },
-  { label: '지금 반응 높은 글', value: '24', detail: '실무 구현 팁이 많은 게시글이 상단에 노출' },
-]
+const recentPosts = ref([])
+const jobPostings = ref([])
+const contests = ref([])
+
+const heroMetrics = computed(() => [
+  { label: '오늘 열린 포지션', value: jobPostings.value.length || '0', detail: '백엔드와 프론트엔드 중심으로 빠르게 갱신' },
+  { label: '이번 주 마감 공모전', value: contests.value.length || '0', detail: '마감 임박 공모전만 따로 추려서 확인 가능' },
+  { label: '지금 반응 높은 글', value: recentPosts.value.length || '0', detail: '실무 구현 팁이 많은 게시글이 상단에 노출' },
+])
 
 const quickBriefs = [
   {
@@ -306,9 +312,47 @@ const quickBriefs = [
   },
 ]
 
+const fetchHomeData = async () => {
+  try {
+    // 1. 최근/인기 게시글 가져오기
+    const postRes = await api.get('/posts/popular')
+    recentPosts.value = postRes.data.slice(0, 3).map(post => ({
+      ...post,
+      author: post.author_name || '익명',
+      avatarColor: `hsl(${Math.random() * 360}, 70%, 90%)`,
+      category: post.job_category || '자유',
+      time: timeAgo(post.created_at),
+      likes: post.view_count, // 임시로 조회수를 좋아요처럼 표시하거나, 실제 필드가 있다면 교체
+      comments: 0, // 실제 댓글 수 필드가 있다면 연동
+      tags: [post.job_category || '개발'],
+    }))
+
+    // 2. 채용 공고 가져오기
+    const jobRes = await api.get('/jobs', { params: { limit: 3 } })
+    jobPostings.value = jobRes.data.map(job => ({
+      ...job,
+      logo: job.logo_url || 'https://via.placeholder.com/100', // 로고 URL 필드 확인 필요
+      isNew: true, // 로직에 따라 설정
+      dday: calculateDDay(job.deadline),
+    }))
+
+    // 3. 공모전 가져오기
+    const contestRes = await api.get('/contests', { params: { limit: 3 } })
+    contests.value = contestRes.data.map(c => ({
+      ...c,
+      logo: c.poster_url || 'https://via.placeholder.com/100',
+      isNew: true,
+      dday: calculateDDay(c.deadline),
+      participants: 0, // 실제 필드 연동 필요
+    }))
+  } catch (err) {
+    console.error('홈 데이터 로딩 실패:', err)
+  }
+}
+
 const handleSearch = () => {
   if (searchQuery.value.trim()) {
-    console.log('검색:', searchQuery.value)
+    router.push({ path: '/posts', query: { search: searchQuery.value } })
   }
 }
 
@@ -317,88 +361,28 @@ const handleImgError = (event) => {
   event.target.parentElement.classList.add('logo-fallback')
 }
 
-const recentPosts = ref([
-  {
-    id: 1,
-    author: '하윤서',
-    avatarColor: 'linear-gradient(135deg, #d6e4ff, #f3f5ff)',
-    category: '인증',
-    time: '2시간 전',
-    title: 'JWT 토큰 인증 구현에서 가장 자주 놓치는 흐름 정리',
-    content: '로그인 이후 토큰 갱신 주기와 만료 처리에서 생기는 혼선을 실제 구현 순서대로 정리했습니다.',
-    tags: ['JWT', '인증', '보안'],
-    likes: 42,
-    comments: 3,
-  },
-  {
-    id: 2,
-    author: '박도현',
-    avatarColor: 'linear-gradient(135deg, #d7f6e6, #effcf4)',
-    category: '데이터베이스',
-    time: '5시간 전',
-    title: '실무 프로젝트에서 정규화를 어디까지 가져가면 좋은지 이야기해봅니다',
-    content: '초기 속도와 이후 유지보수 사이에서 어느 수준까지 정규화하면 좋은지 사례 중심으로 공유합니다.',
-    tags: ['DB', '설계', 'SQL'],
-    likes: 28,
-    comments: 7,
-  },
-])
+function timeAgo(isoStr) {
+  if (!isoStr) return ''
+  const diff = Date.now() - new Date(isoStr).getTime()
+  const m = Math.floor(diff / 60000)
+  if (m < 1) return '방금 전'
+  if (m < 60) return `${m}분 전`
+  const h = Math.floor(m / 60)
+  if (h < 24) return `${h}시간 전`
+  return `${Math.floor(h / 24)}일 전`
+}
 
-const jobPostings = ref([
-  {
-    id: 1,
-    company: '네이버',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Naver_Logotype.svg/320px-Naver_Logotype.svg.png',
-    isNew: true,
-    title: '백엔드 개발자 · 관리자 등록 및 운영 시스템',
-    tags: ['Java', 'Spring', 'MySQL'],
-    location: '경기 성남',
-    salary: '연봉 5,000만~7,000만',
-    experience: '경력 3년 이상',
-    dday: 7,
-  },
-  {
-    id: 2,
-    company: '카카오',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e3/KakaoTalk_logo.svg/240px-KakaoTalk_logo.svg.png',
-    isNew: true,
-    title: '프론트엔드 개발자 · 게시글 작성 경험 개선',
-    tags: ['React', 'TypeScript', 'Next.js'],
-    location: '서울 강남',
-    salary: '연봉 6,000만~9,000만',
-    experience: '경력 2년 이상',
-    dday: 14,
-  },
-])
-
-const contests = ref([
-  {
-    id: 1,
-    company: 'Google',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/2f/Google_2015_logo.svg/320px-Google_2015_logo.svg.png',
-    isNew: true,
-    title: '2025 AI/ML 챌린지 · 실전 모델 문제 해결 트랙',
-    tags: ['AI/ML', '딥러닝', 'Python'],
-    prize: '5,000만원',
-    dday: 7,
-    participants: 1234,
-  },
-  {
-    id: 2,
-    company: '네이버',
-    logo: 'https://upload.wikimedia.org/wikipedia/commons/thumb/2/23/Naver_Logotype.svg/320px-Naver_Logotype.svg.png',
-    isNew: true,
-    title: '웹 서비스 개발 공모전 · 사용자 경험 개선 프로젝트',
-    tags: ['웹개발', 'React', 'Node.js'],
-    prize: '3,000만원',
-    dday: 14,
-    participants: 892,
-  },
-])
+function calculateDDay(deadlineStr) {
+  if (!deadlineStr) return '?'
+  const diff = new Date(deadlineStr).getTime() - Date.now()
+  const days = Math.ceil(diff / (1000 * 60 * 60 * 24))
+  return days >= 0 ? days : '마감'
+}
 
 let observer
 
 onMounted(async () => {
+  await fetchHomeData()
   await nextTick()
 
   observer = new IntersectionObserver(

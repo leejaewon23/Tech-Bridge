@@ -46,6 +46,13 @@
 
         <template v-else>
 
+          <!-- ★ 실시간 채팅 아이콘 추가 -->
+          <RouterLink to="/chat" class="icon-btn" aria-label="메시지">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          </RouterLink>
+
           <!-- ★ 알림 벨 (검색 버튼과 프로필 사이) -->
           <div class="notif-wrap" ref="notifRef">
             <button class="icon-btn notif-btn" @click="toggleNotif" aria-label="알림">

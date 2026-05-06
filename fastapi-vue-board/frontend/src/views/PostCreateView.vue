@@ -53,73 +53,69 @@
 
       <div class="actions">
         <button class="cancel-btn" @click="$router.back()">취소</button>
-        <button class="submit-btn" @click="submitPost">작성 완료</button>
+        <button class="submit-btn" @click="submitPost" :disabled="isSubmitting">
+          {{ isSubmitting ? '저장 중...' : '작성 완료' }}
+        </button>
       </div>
     </div>
+
+    <!-- 비속어 안내 모달 -->
+    <CensorshipModal 
+      :show="showCensorshipModal" 
+      :detail="censorshipDetail" 
+      @close="showCensorshipModal = false" 
+    />
   </div>
 </template>
 
 <script>
 import axios from 'axios';
+import CensorshipModal from '@/components/CensorshipModal.vue';
 
 export default {
+  components: {
+    CensorshipModal
+  },
   data() {
     return {
       post: {
         title: '',
         content: '',
         job_category: '',
-        region: '' // 서버에는 '서울 송파구' 형태로 합쳐서 전송
+        author_id: null
       },
-      // 지역 선택을 위한 데이터
       selectedCity: '',
       selectedDistrict: '',
       locationOptions: {
         '서울': ['강남구', '송파구', '서초구', '마포구', '영등포구'],
         '경기': ['판교', '수원시', '용인시', '고양시'],
-        '원격': ['재한없음']
-      }
+        '원격': ['제한없음']
+      },
+      isSubmitting: false,
+      showCensorshipModal: false,
+      censorshipDetail: ''
     }
   },
   created() {
-    // 1. 토큰을 가져옵니다. 
-    // (이전 질문에서 access_token이라고 하셨으니 그대로 유지합니다)
     const token = localStorage.getItem('access_token');
-    const payload = JSON.parse(atob(token.split('.')[1]));
-    console.log(payload)
-
-    // 2. [로그인 체크] 토큰이 아예 없는 경우
     if (!token) {
       alert("로그인이 필요한 서비스입니다.");
       this.$router.push('/login');
-      return; // ★ 여기서 return을 안 하면 아래 split 코드가 실행되면서 화면이 뻗습니다.
+      return;
     }
 
-    // 3. [화면 안 보임 방지] 토큰이 있을 때만 안전하게 데이터 파싱
     try {
       const parts = token.split('.');
-      if (parts.length !== 3) {
-        throw new Error("Invalid Token Format");
+      if (parts.length === 3) {
+        const payload = JSON.parse(atob(parts[1]));
+        if (payload && payload.sub) {
+          this.post.author_id = payload.sub;
+        }
       }
-
-      // 데이터 디코딩
-      const payload = JSON.parse(atob(parts[1]));
-
-      // author_id 설정
-      if (payload && payload.sub) {
-        this.post.author_id = payload.sub;
-      } else {
-        console.warn("Payload에 user_id가 없습니다.");
-      }
-
-      // 여기까지 성공적으로 내려와야 에러 없이 UI가 렌더링됩니다.
     } catch (e) {
-      // 토큰이 이상한 경우 (로그인 정보 불일치)
       console.error("토큰 처리 중 오류:", e);
       alert("로그인 세션이 유효하지 않습니다.");
       this.$router.push('/login');
-      // 여기서도 return을 넣어 아래쪽이 실행되지 않게 합니다.
-      return;
     }
   },
   mounted() {
@@ -134,43 +130,10 @@ export default {
       }, { threshold: 0.1 });
       document.querySelectorAll(".reveal").forEach(el => observer.observe(el));
     },
-    // PostCreateView.vue 의 methods 부분
-    async savePost() {
-      const token = localStorage.getItem('access_token');
-
-      if (!token) {
-        alert("로그인 정보가 없습니다.");
-        return;
-      }
-
-      // 1. 토큰에서 유저 ID를 추출해야 하지만, 
-      // 우선 백엔드 스키마 규격에 맞춰 임시로 1(또는 실제 유저ID)을 넣어 테스트합니다.
-      // 실제로는 백엔드에서 토큰을 파싱해 author_id를 채워주는게 정석입니다.
-      const postData = {
-        title: this.post.title,
-        content: this.post.content,
-        job_category: this.post.job_category,
-        region: this.selectedCity, // 스키마에 region으로 되어있으므로 city 대신 region 사용
-        author_id: 1 // 🔥 이 필드가 빠져서 422 에러가 났던 겁니다!
-      };
-
-      try {
-        const response = await axios.post('http://localhost:8000/posts', postData, {
-          headers: {
-            Authorization: `Bearer ${token}`
-          }
-        });
-        alert("게시글이 등록되었습니다!");
-        this.$router.push('/posts');
-      } catch (error) {
-        console.error("상세 에러 확인:", error.response?.data);
-        // 에러 메시지에 author_id 관련 내용이 있는지 확인해보세요.
-        alert("등록 실패: " + JSON.stringify(error.response?.data?.detail));
-      }
+    handleCityChange() {
+      this.selectedDistrict = '';
     },
-    // 게시글 저장 버튼 클릭 시 실행되는 함수 (예: submitPost)
     async submitPost() {
-      // 유효성 검사
       if (!this.post.title || !this.post.content || !this.post.job_category) {
         alert("제목, 내용, 직무 분야를 모두 입력해주세요.");
         return;
@@ -183,7 +146,7 @@ export default {
         return;
       }
 
-      // ✅ this.postData → this.post 로 수정, region도 합쳐서 전송
+      this.isSubmitting = true;
       const postData = {
         title: this.post.title,
         content: this.post.content,
@@ -203,9 +166,18 @@ export default {
         alert("게시글이 성공적으로 등록되었습니다.");
         this.$router.push('/posts');
       } catch (error) {
-        // ✅ 에러 상세 내용 출력해서 원인 파악
         console.error("에러 발생:", error.response?.data);
-        alert("게시글 저장 실패: " + JSON.stringify(error.response?.data?.detail));
+        const detail = error.response?.data?.detail;
+        
+        // 비속어/검열 에러 체크 (백엔드 메시지에 따라 조정)
+        if (error.response?.status === 400 && typeof detail === 'string' && detail.includes("부적절한")) {
+          this.censorshipDetail = detail;
+          this.showCensorshipModal = true;
+        } else {
+          alert("게시글 저장 실패: " + (typeof detail === 'object' ? JSON.stringify(detail) : detail));
+        }
+      } finally {
+        this.isSubmitting = false;
       }
     }
   }
