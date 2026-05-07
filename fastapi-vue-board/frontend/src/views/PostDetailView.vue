@@ -47,14 +47,27 @@
         <div class="comment-list">
           <div v-for="comment in comments" :key="comment.id" class="comment-item">
             <div class="comment-avatar">
-              <div class="avatar-placeholder">{{ comment.author_id ? String(comment.author_id).charAt(0) : 'U' }}</div>
+              <div class="avatar-placeholder">{{ comment.user_id ? String(comment.user_id).charAt(0) : 'U' }}</div>
             </div>
             <div class="comment-content">
               <div class="comment-header">
-                <span class="comment-author">User_{{ comment.author_id }}</span>
+                <span class="comment-author">User_{{ comment.user_id }}</span>
                 <span class="comment-date">{{ formatDate(comment.created_at) }}</span>
+                <!-- 본인 댓글일 때만 수정/삭제 버튼 표시 -->
+                <div v-if="comment.user_id === currentUserId" class="comment-btn-group">
+                  <button @click="startEditComment(comment)" class="comment-edit-btn">수정</button>
+                  <button @click="deleteComment(comment.id)" class="comment-delete-btn">삭제</button>
+                </div>
               </div>
-              <p class="comment-text">{{ comment.content }}</p>
+              <!-- 수정 모드일 때 textarea, 아닐 때 텍스트 표시 -->
+              <div v-if="editingCommentId === comment.id" class="comment-edit-box">
+                <textarea v-model="editingContent" rows="3"></textarea>
+                <div class="comment-edit-actions">
+                  <button @click="cancelEdit" class="comment-cancel-btn">취소</button>
+                  <button @click="submitEditComment(comment.id)" class="comment-save-btn">저장</button>
+                </div>
+              </div>
+              <p v-else class="comment-text">{{ comment.content }}</p>
             </div>
           </div>
 
@@ -120,6 +133,10 @@ export default {
       currentUserId: null,
       currentUserRole: null,
 
+      // 댓글 수정 관련
+      editingCommentId: null,
+      editingContent: '',
+
       // 신고 관련
       reportModal: false,
       reportReason: '',
@@ -140,6 +157,7 @@ export default {
     await this.fetchPostDetail();
     await this.fetchCurrentUser();
     await this.fetchLikeStatus();
+    await this.fetchComments();
   },
   methods: {
     async fetchPostDetail() {
@@ -164,7 +182,7 @@ export default {
 
     async fetchComments() {
       try {
-        const response = await axios.get(`http://localhost:8000/posts/${this.$route.params.id}/comments`);
+        const response = await axios.get(`http://localhost:8000/comments/posts/${this.$route.params.id}`);
         this.comments = response.data;
       } catch (error) {
         console.error("댓글 불러오기 실패:", error);
@@ -177,24 +195,30 @@ export default {
         alert("로그인 후 이용할 수 있습니다.");
         return;
       }
-      const userId = this.currentUserId;
+      const postId = this.$route.params.id;
+      const headers = { Authorization: `Bearer ${token}` };
+
+      // 낙관적 업데이트
+      const prevLiked = this.isLiked;
+      const prevCount = this.likeCount;
       this.isLiked = !this.isLiked;
       this.likeCount += this.isLiked ? 1 : -1;
+
       try {
         if (this.isLiked) {
-          await axios.post(
-            `http://localhost:8000/interactions/${this.$route.params.id}/likes`,
-            { user_id: userId }
-          );
+          await axios.post(`http://localhost:8000/interactions/${postId}/likes`, {}, { headers });
         } else {
           await axios.delete(
-            `http://localhost:8000/interactions/${this.$route.params.id}/likes/${userId}`
+            `http://localhost:8000/interactions/${postId}/likes/${this.currentUserId}`,
+            { headers }
           );
         }
+        // 서버 실제 값으로 동기화
+        await this.fetchLikeStatus();
       } catch (error) {
         console.error("좋아요 처리 실패:", error);
-        this.isLiked = !this.isLiked;
-        this.likeCount += this.isLiked ? 1 : -1;
+        this.isLiked = prevLiked;
+        this.likeCount = prevCount;
       }
     },
 
@@ -214,27 +238,88 @@ export default {
 
     async fetchLikeStatus() {
       const postId = this.$route.params.id;
+      const token = localStorage.getItem('access_token');
       try {
-        this.likeCount = this.post.like_count || 0;
-        if (!this.currentUserId) return;
         const res = await axios.get(
-          `http://localhost:8000/interactions/${postId}/likes/${this.currentUserId}`
+          `http://localhost:8000/interactions/${postId}/likes/status`,
+          token ? { headers: { Authorization: `Bearer ${token}` } } : {}
         );
-        this.isLiked = res.data.liked;
+        this.likeCount = res.data.count;
+        this.isLiked = res.data.is_liked;
       } catch (e) {
+        this.likeCount = 0;
         this.isLiked = false;
       }
     },
 
     async submitComment() {
       if (!this.newComment.trim()) return;
-      this.comments.push({
-        id: Date.now(),
-        content: this.newComment,
-        author_id: 1,
-        created_at: new Date().toISOString()
-      });
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        alert("로그인 후 댓글을 작성할 수 있습니다.");
+        return;
+      }
+      const content = this.newComment;
       this.newComment = '';
+      try {
+        await axios.post(
+          `http://localhost:8000/comments/posts/${this.$route.params.id}`,
+          { content },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        await this.fetchComments();
+      } catch (error) {
+        console.error("댓글 작성 실패:", error);
+        this.newComment = content;
+        const detail = error.response?.data?.detail;
+        const message = Array.isArray(detail)
+          ? detail.map(e => e.msg).join(', ')
+          : (typeof detail === 'string' ? detail : "댓글 작성에 실패했습니다.");
+        alert(message);
+      }
+    },
+
+    // ── 댓글 수정 시작
+    startEditComment(comment) {
+      this.editingCommentId = comment.id;
+      this.editingContent = comment.content;
+    },
+
+    // ── 댓글 수정 취소
+    cancelEdit() {
+      this.editingCommentId = null;
+      this.editingContent = '';
+    },
+
+    // ── 댓글 수정 저장
+    async submitEditComment(commentId) {
+      if (!this.editingContent.trim()) return;
+      const token = localStorage.getItem('access_token');
+      try {
+        await axios.patch(
+          `http://localhost:8000/comments/${commentId}`,
+          { content: this.editingContent },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        this.cancelEdit();
+        await this.fetchComments();
+      } catch (e) {
+        alert(e.response?.data?.detail || '댓글 수정에 실패했습니다.');
+      }
+    },
+
+    // ── 댓글 삭제
+    async deleteComment(commentId) {
+      if (!confirm('댓글을 삭제하시겠습니까?')) return;
+      const token = localStorage.getItem('access_token');
+      try {
+        await axios.delete(`http://localhost:8000/comments/${commentId}`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
+        await this.fetchComments();
+      } catch (e) {
+        alert(e.response?.data?.detail || '댓글 삭제에 실패했습니다.');
+      }
     },
 
     // ── 게시글 삭제
@@ -517,7 +602,7 @@ export default {
   cursor: not-allowed;
 }
 
-/* 좋아요/댓글 스타일 (기존 유지) */
+/* 좋아요/댓글 스타일 */
 .interaction-section { background: transparent; margin-bottom: 40px; }
 
 .like-wrapper { display: flex; justify-content: center; margin-bottom: 30px; }
@@ -582,10 +667,100 @@ export default {
   font-weight: bold; font-size: 18px;
 }
 .comment-content { flex: 1; }
-.comment-header { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+.comment-header {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
+}
 .comment-author { font-size: 15px; font-weight: 700; color: #333; }
 .comment-date { font-size: 13px; color: #999; }
 .comment-text { font-size: 15px; color: #555; line-height: 1.5; white-space: pre-wrap; }
+
+/* 댓글 수정/삭제 버튼 */
+.comment-btn-group {
+  display: flex;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.comment-edit-btn,
+.comment-delete-btn {
+  padding: 4px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid;
+  transition: all 0.2s;
+}
+
+.comment-edit-btn {
+  background: #f8f6f3;
+  color: #5d4037;
+  border-color: #e0d8d0;
+}
+.comment-edit-btn:hover {
+  background: #5d4037;
+  color: white;
+}
+
+.comment-delete-btn {
+  background: #fff5f5;
+  color: #c62828;
+  border-color: #ffcdd2;
+}
+.comment-delete-btn:hover {
+  background: #c62828;
+  color: white;
+}
+
+/* 댓글 수정 박스 */
+.comment-edit-box {
+  margin-top: 8px;
+}
+.comment-edit-box textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1.5px solid #e0d8d0;
+  border-radius: 10px;
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+  resize: vertical;
+  background: #fdfaf7;
+  transition: border-color 0.2s;
+}
+.comment-edit-box textarea:focus {
+  border-color: #5d4037;
+}
+.comment-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.comment-cancel-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid #e0d8d0;
+  border-radius: 6px;
+  background: white;
+  color: #888;
+  cursor: pointer;
+}
+.comment-cancel-btn:hover { background: #f8f6f3; }
+
+.comment-save-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  background: #5d4037;
+  color: white;
+  cursor: pointer;
+}
+.comment-save-btn:hover { background: #4a332c; }
 
 .no-comments {
   text-align: center; padding: 40px 0; color: #888;
