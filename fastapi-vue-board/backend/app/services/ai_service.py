@@ -1,10 +1,4 @@
-import google.generativeai as genai
-from openai import AsyncOpenAI
-from groq import AsyncGroq
-from transformers import pipeline
-import torch
 from app.core.config import settings
-from typing import Optional
 
 class AIService:
     _instance = None
@@ -24,17 +18,32 @@ class AIService:
         # 우선순위 설정
         # 1. Groq (무료 + 초고속)
         if settings.GROQ_API_KEY:
-            self.groq_client = AsyncGroq(api_key=settings.GROQ_API_KEY)
-            self.gen_mode = "groq"
+            try:
+                from groq import AsyncGroq
+                self.groq_client = AsyncGroq(api_key=settings.GROQ_API_KEY)
+                self.gen_mode = "groq"
+            except ImportError:
+                self.gen_mode = None
+                print("Warning: groq package is not installed.")
         # 2. OpenAI
         elif settings.OPENAI_API_KEY:
-            self.openai_client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
-            self.gen_mode = "openai"
+            try:
+                from openai import AsyncOpenAI
+                self.openai_client = AsyncOpenAI(api_key=settings.OPENAI_API_KEY)
+                self.gen_mode = "openai"
+            except ImportError:
+                self.gen_mode = None
+                print("Warning: openai package is not installed.")
         # 3. Gemini
         elif settings.GEMINI_API_KEY:
-            genai.configure(api_key=settings.GEMINI_API_KEY)
-            self.gemini_model = genai.GenerativeModel('gemini-1.5-flash')
-            self.gen_mode = "gemini"
+            try:
+                import google.generativeai as genai
+                genai.configure(api_key=settings.GEMINI_API_KEY)
+                self.gemini_model = genai.GenerativeModel('gemini-1.5-flash')
+                self.gen_mode = "gemini"
+            except ImportError:
+                self.gen_mode = None
+                print("Warning: google-generativeai package is not installed.")
         else:
             self.gen_mode = None
             print("Warning: No AI API keys (Groq, OpenAI, Gemini) are set.")
@@ -44,6 +53,13 @@ class AIService:
 
     def load_models(self):
         if self.censorship_pipeline is None:
+            try:
+                import torch
+                from transformers import pipeline
+            except ImportError:
+                print("Warning: transformers or torch package is not installed.")
+                return
+
             self.censorship_pipeline = pipeline(
                 "text-classification", 
                 model=self.censorship_model_name,
@@ -114,6 +130,8 @@ class AIService:
         # 2. AI 모델 판단 (문맥적 공격성)
         if self.censorship_pipeline is None:
             self.load_models()
+        if self.censorship_pipeline is None:
+            return {'is_offensive': False, 'label': 'model_unavailable', 'score': 0.0}
         result = self.censorship_pipeline(text)[0]
         label = result['label']
         score = result['score']
