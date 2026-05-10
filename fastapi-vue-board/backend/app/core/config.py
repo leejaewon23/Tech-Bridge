@@ -5,6 +5,7 @@ class Settings(BaseSettings):
     GROQ_API_KEY: str = ""
     OPENAI_API_KEY: str = ""
     GEMINI_API_KEY: str = ""
+    GEMINI_KEY: str = ""
     
     DATABASE_URL: str
     SECRET_KEY: str

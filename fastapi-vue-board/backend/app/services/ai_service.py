@@ -35,10 +35,10 @@ class AIService:
                 self.gen_mode = None
                 print("Warning: openai package is not installed.")
         # 3. Gemini
-        elif settings.GEMINI_API_KEY:
+        elif settings.GEMINI_API_KEY or settings.GEMINI_KEY:
             try:
                 import google.generativeai as genai
-                genai.configure(api_key=settings.GEMINI_API_KEY)
+                genai.configure(api_key=settings.GEMINI_API_KEY or settings.GEMINI_KEY)
                 self.gemini_model = genai.GenerativeModel('gemini-1.5-flash')
                 self.gen_mode = "gemini"
             except ImportError:
@@ -71,8 +71,8 @@ class AIService:
             return "API 키가 설정되지 않았습니다."
 
         system_prompt = """
-        너는 'MJC 커리어 플랫폼'의 AI 안내원이야.
-        이 플랫폼은 IT 개발자들의 취업, 커뮤니티, 공모전 정보를 제공해.
+        너는 'TechBridge'의 AI 안내원이야.
+        이 플랫폼은 IT 채용, 커뮤니티, 공모전, 기술 게시글을 한곳에서 탐색하는 IT 통합 플랫폼이야.
         친절하고 전문적인 말투로 답변해줘.
         한국어로 답변하고, 답변은 너무 길지 않게 3~4문장 내외로 해줘.
         """
