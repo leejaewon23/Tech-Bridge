@@ -156,6 +156,19 @@
 
             <div v-if="dropdownOpen" class="dropdown">
               <RouterLink to="/profile" class="dropdown-item">내 프로필</RouterLink>
+              <RouterLink v-if="authStore.isAdmin" to="/admin" class="dropdown-item admin-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="flex-shrink:0">
+                  <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01z"/>
+                </svg>
+                관리자 대시보드
+              </RouterLink>
+              <RouterLink v-if="authStore.isAdmin" to="/admin/register" class="dropdown-item admin-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" style="flex-shrink:0">
+                  <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/>
+                  <line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/>
+                </svg>
+                관리자 계정 만들기
+              </RouterLink>
               <button class="dropdown-item danger" @click="handleLogout">로그아웃</button>
             </div>
           </div>
@@ -478,6 +491,7 @@ onUnmounted(() => {
 }
 .dropdown-item:hover { background: rgba(196, 142, 102, 0.12); }
 .danger { color: #a8563f; }
+.admin-item { color: #5d4037; display: flex; align-items: center; gap: 0.5rem; }
 
 /* ════════════════════════════════════
    ★ 알림 (신규 추가)

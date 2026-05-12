@@ -7,6 +7,7 @@ export const useAuthStore = defineStore('auth', () => {
   const token = ref(localStorage.getItem('access_token'))
 
   const isLoggedIn = computed(() => !!token.value)
+  const isAdmin = computed(() => user.value?.role === 'admin')
 
   // 앱 초기 로드 시 토큰으로 유저 정보 복원
   async function fetchMe() {
@@ -19,9 +20,26 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  // 회원가입
+  // 일반 회원가입
   async function register(email, username, password) {
     const { data } = await api.post('/auth/signup', { email, username, password })
+    return data
+  }
+
+  // 관리자 회원가입 (admin_secret 필요)
+  async function adminRegister(email, username, password, adminSecret) {
+    const { data } = await api.post(
+      `/auth/signup/admin?admin_secret=${encodeURIComponent(adminSecret)}`,
+      { email, username, password }
+    )
+    return data
+  }
+
+  // 일반 유저 → 관리자 승격 (admin_secret 필요)
+  async function promoteToAdmin(email, adminSecret) {
+    const { data } = await api.patch(
+      `/auth/promote/admin?email=${encodeURIComponent(email)}&admin_secret=${encodeURIComponent(adminSecret)}`
+    )
     return data
   }
 
@@ -40,5 +58,10 @@ export const useAuthStore = defineStore('auth', () => {
     localStorage.removeItem('access_token')
   }
 
-  return { user, token, isLoggedIn, register, login, logout, fetchMe }
+  return {
+    user, token,
+    isLoggedIn, isAdmin,
+    register, adminRegister, promoteToAdmin,
+    login, logout, fetchMe
+  }
 })

@@ -66,8 +66,21 @@
               <div class="comment-header">
                 <span class="comment-author">{{ comment.author_name || 'User_' + comment.user_id }}</span>
                 <span class="comment-date">{{ formatDate(comment.created_at) }}</span>
+                <!-- 본인 댓글일 때만 수정/삭제 버튼 표시 -->
+                <div v-if="comment.user_id === currentUserId" class="comment-btn-group">
+                  <button @click="startEditComment(comment)" class="comment-edit-btn">수정</button>
+                  <button @click="deleteComment(comment.id)" class="comment-delete-btn">삭제</button>
+                </div>
               </div>
-              <p class="comment-text">{{ comment.content }}</p>
+              <!-- 수정 모드일 때 textarea, 아닐 때 텍스트 표시 -->
+              <div v-if="editingCommentId === comment.id" class="comment-edit-box">
+                <textarea v-model="editingContent" rows="3"></textarea>
+                <div class="comment-edit-actions">
+                  <button @click="cancelEdit" class="comment-cancel-btn">취소</button>
+                  <button @click="submitEditComment(comment.id)" class="comment-save-btn">저장</button>
+                </div>
+              </div>
+              <p v-else class="comment-text">{{ comment.content }}</p>
             </div>
           </div>
 
@@ -80,6 +93,40 @@
 
     <div class="action-buttons reveal" style="--index: 3">
       <button class="back-btn" @click="goBack">목록으로</button>
+      <!-- 삭제 버튼: 본인 또는 관리자에게만 표시 -->
+      <button v-if="canDelete" class="delete-btn" @click="deletePost">
+        🗑 게시글 삭제
+      </button>
+      <!-- 신고 버튼: 로그인한 유저에게만 표시 -->
+      <button v-if="currentUserId" class="report-btn" @click="openReportModal">
+        🚨 신고하기
+      </button>
+    </div>
+
+    <!-- 신고 모달 -->
+    <div v-if="reportModal" class="modal-overlay" @click.self="closeReportModal">
+      <div class="modal-box">
+        <h3>게시글 신고</h3>
+        <p class="modal-desc">신고 사유를 입력해주세요. 허위 신고는 제재를 받을 수 있습니다.</p>
+        <textarea
+          v-model="reportReason"
+          placeholder="신고 사유를 구체적으로 작성해주세요. (예: 욕설, 스팸, 불법 정보 등)"
+          rows="4"
+          class="report-textarea"
+        ></textarea>
+        <p v-if="reportError" class="report-error">{{ reportError }}</p>
+        <p v-if="reportSuccess" class="report-success">✅ 신고가 접수되었습니다.</p>
+        <div class="modal-btn-row">
+          <button class="modal-cancel" @click="closeReportModal">취소</button>
+          <button
+            class="modal-submit"
+            @click="submitReport"
+            :disabled="!reportReason.trim() || reportLoading || reportSuccess"
+          >
+            {{ reportLoading ? '처리 중...' : '신고 접수' }}
+          </button>
+        </div>
+      </div>
     </div>
 
     <!-- 비속어 안내 모달 -->
@@ -110,14 +157,34 @@ export default {
       currentUserId: null,
       isSubmittingComment: false,
       showCensorshipModal: false,
-      censorshipDetail: ''
+      censorshipDetail: '',
+      currentUserRole: null,
+
+      // 댓글 수정 관련
+      editingCommentId: null,
+      editingContent: '',
+
+      // 신고 관련
+      reportModal: false,
+      reportReason: '',
+      reportLoading: false,
+      reportError: '',
+      reportSuccess: false,
     };
+  },
+  computed: {
+    canDelete() {
+      return this.currentUserId && (
+        this.currentUserId === this.post.author_id ||
+        this.currentUserRole === 'admin'
+      );
+    }
   },
   async created() {
     await this.fetchPostDetail();
     await this.fetchCurrentUser();
-    await this.fetchComments();
     await this.fetchLikeStatus();
+    await this.fetchComments();
   },
   methods: {
     async fetchPostDetail() {
@@ -135,6 +202,7 @@ export default {
       const date = new Date(dateString);
       return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')} ${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
     },
+
     goBack() {
       this.$router.push('/posts');
     },
@@ -154,8 +222,8 @@ export default {
         alert("로그인 후 이용할 수 있습니다.");
         return;
       }
+      const postId = this.$route.params.id;
 
-      const userId = this.currentUserId;
       const originalLiked = this.isLiked;
       const originalCount = this.likeCount;
 
@@ -164,10 +232,12 @@ export default {
 
       try {
         if (this.isLiked) {
-          await api.post(`/interactions/${this.$route.params.id}/likes`, { user_id: userId });
+          await api.post(`/interactions/${postId}/likes`, {});
         } else {
-          await api.delete(`/interactions/${this.$route.params.id}/likes/${userId}`);
+          await api.delete(`/interactions/${postId}/likes/${this.currentUserId}`);
         }
+        // 서버 실제 값으로 동기화
+        await this.fetchLikeStatus();
       } catch (error) {
         console.error("좋아요 처리 실패:", error);
         this.isLiked = originalLiked;
@@ -181,6 +251,7 @@ export default {
       try {
         const res = await api.get('/auth/me');
         this.currentUserId = res.data.id;
+        this.currentUserRole = res.data.role;
       } catch (e) {
         console.error("유저 정보 로드 실패:", e);
       }
@@ -189,11 +260,11 @@ export default {
     async fetchLikeStatus() {
       const postId = this.$route.params.id;
       try {
-        this.likeCount = this.post.view_count || 0; // 임시로 view_count 사용 중이라면 유지
-        if (!this.currentUserId) return;
-        const res = await api.get(`/interactions/${postId}/likes/${this.currentUserId}`);
-        this.isLiked = res.data.liked;
+        const res = await api.get(`/interactions/${postId}/likes/status`);
+        this.likeCount = res.data.count;
+        this.isLiked = res.data.is_liked;
       } catch (e) {
+        this.likeCount = 0;
         this.isLiked = false;
       }
     },
@@ -253,13 +324,90 @@ export default {
             console.error("채팅 시작 실패:", err);
             alert("상대방과 연결할 수 없습니다.");
         }
-    }
+    },
+
+    // ── 댓글 수정 시작
+    startEditComment(comment) {
+      this.editingCommentId = comment.id;
+      this.editingContent = comment.content;
+    },
+
+    // ── 댓글 수정 취소
+    cancelEdit() {
+      this.editingCommentId = null;
+      this.editingContent = '';
+    },
+
+    // ── 댓글 수정 저장
+    async submitEditComment(commentId) {
+      if (!this.editingContent.trim()) return;
+      try {
+        await api.patch(`/comments/${commentId}`, { content: this.editingContent });
+        this.cancelEdit();
+        await this.fetchComments();
+      } catch (e) {
+        alert(e.response?.data?.detail || '댓글 수정에 실패했습니다.');
+      }
+    },
+
+    // ── 댓글 삭제
+    async deleteComment(commentId) {
+      if (!confirm('댓글을 삭제하시겠습니까?')) return;
+      try {
+        await api.delete(`/comments/${commentId}`);
+        await this.fetchComments();
+      } catch (e) {
+        alert(e.response?.data?.detail || '댓글 삭제에 실패했습니다.');
+      }
+    },
+
+    // ── 게시글 삭제
+    async deletePost() {
+      if (!confirm('게시글을 삭제하시겠습니까?\n이 작업은 되돌릴 수 없습니다.')) return;
+      try {
+        await api.delete(`/posts/${this.$route.params.id}`);
+        this.$router.push('/posts');
+      } catch (e) {
+        alert(e.response?.data?.detail || '게시글 삭제에 실패했습니다.');
+      }
+    },
+
+    // ── 신고 관련 메서드 ──
+    openReportModal() {
+      this.reportModal = true;
+      this.reportReason = '';
+      this.reportError = '';
+      this.reportSuccess = false;
+    },
+
+    closeReportModal() {
+      this.reportModal = false;
+    },
+
+    async submitReport() {
+      if (!this.reportReason.trim()) return;
+      this.reportLoading = true;
+      this.reportError = '';
+      try {
+        await api.post(`/reports/posts/${this.$route.params.id}`, { reason: this.reportReason });
+        this.reportSuccess = true;
+        setTimeout(() => this.closeReportModal(), 1500);
+      } catch (e) {
+        const detail = e.response?.data?.detail;
+        if (detail === '이미 신고한 게시글입니다.') {
+          this.reportError = '이미 신고한 게시글입니다.';
+        } else {
+          this.reportError = detail || '신고 처리 중 오류가 발생했습니다.';
+        }
+      } finally {
+        this.reportLoading = false;
+      }
+    },
   }
 };
 </script>
 
 <style scoped>
-/* 기존 스타일 유지 */
 .post-detail-container {
   max-width: 900px;
   margin: 0 auto;
@@ -329,9 +477,7 @@ export default {
   font-weight: 500;
 }
 
-.divider {
-  color: #ddd;
-}
+.divider { color: #ddd; }
 
 .content-card {
   background: white;
@@ -351,6 +497,7 @@ export default {
 .action-buttons {
   display: flex;
   justify-content: center;
+  gap: 12px;
   margin-top: 40px;
 }
 
@@ -371,21 +518,157 @@ export default {
   color: white;
 }
 
-/* ========================================= */
-/* 새로 추가된 상호작용(좋아요/댓글) 스타일 */
-/* ========================================= */
-
-.interaction-section {
-  background: transparent;
-  margin-bottom: 40px;
+/* 삭제 버튼 */
+.delete-btn {
+  padding: 14px 28px;
+  background: #fff5f5;
+  color: #c62828;
+  border: 1px solid #ffcdd2;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
 }
 
-/* 좋아요 버튼 */
-.like-wrapper {
+.delete-btn:hover {
+  background: #c62828;
+  color: white;
+  border-color: #c62828;
+}
+
+/* 신고 버튼 */
+.report-btn {
+  padding: 14px 28px;
+  background: #fff5f5;
+  color: #c62828;
+  border: 1px solid #ffcdd2;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.report-btn:hover {
+  background: #c62828;
+  color: white;
+  border-color: #c62828;
+}
+
+/* 신고 모달 */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.5);
   display: flex;
+  align-items: center;
   justify-content: center;
-  margin-bottom: 30px;
+  z-index: 1000;
+  padding: 20px;
 }
+
+.modal-box {
+  background: white;
+  border-radius: 24px;
+  padding: 40px;
+  width: 100%;
+  max-width: 480px;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.15);
+}
+
+.modal-box h3 {
+  font-size: 22px;
+  font-weight: 800;
+  color: #1a1a1a;
+  margin-bottom: 10px;
+}
+
+.modal-desc {
+  font-size: 14px;
+  color: #888;
+  margin-bottom: 20px;
+}
+
+.report-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 14px 16px;
+  border: 1.5px solid #e0d8d0;
+  border-radius: 12px;
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+  resize: vertical;
+  background: #fdfaf7;
+  margin-bottom: 12px;
+  transition: border-color 0.2s;
+}
+
+.report-textarea:focus {
+  border-color: #c62828;
+}
+
+.report-error {
+  font-size: 14px;
+  color: #c62828;
+  background: #ffebee;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.report-success {
+  font-size: 14px;
+  color: #2e7d32;
+  background: #e8f5e9;
+  padding: 10px 14px;
+  border-radius: 8px;
+  margin-bottom: 12px;
+}
+
+.modal-btn-row {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
+.modal-cancel {
+  padding: 12px 24px;
+  border: 1.5px solid #e0d8d0;
+  border-radius: 12px;
+  background: white;
+  font-size: 14px;
+  font-weight: 700;
+  color: #888;
+  cursor: pointer;
+}
+
+.modal-cancel:hover { background: #f8f6f3; }
+
+.modal-submit {
+  padding: 12px 24px;
+  background: #c62828;
+  color: white;
+  border: none;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s;
+}
+
+.modal-submit:hover:not(:disabled) { background: #b71c1c; }
+
+.modal-submit:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* 좋아요/댓글 스타일 */
+.interaction-section { background: transparent; margin-bottom: 40px; }
+
+.like-wrapper { display: flex; justify-content: center; margin-bottom: 30px; }
 
 .like-btn {
   display: flex;
@@ -403,156 +686,148 @@ export default {
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.05);
 }
 
-.like-btn i {
-  font-size: 18px;
-  color: #ccc;
-}
+.like-btn i { font-size: 18px; color: #ccc; }
+.like-btn.liked i { color: #ff4757; }
+.like-btn.liked { border-color: #ff4757; color: #ff4757; }
+.like-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1); }
 
-.like-btn.liked i {
-  color: #ff4757;
-}
+.section-divider { border: 0; height: 1px; background: #eaeaea; margin-bottom: 30px; }
 
-.like-btn.liked {
-  border-color: #ff4757;
-  color: #ff4757;
-}
-
-.like-btn:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 15px rgba(0, 0, 0, 0.1);
-}
-
-.section-divider {
-  border: 0;
-  height: 1px;
-  background: #eaeaea;
-  margin-bottom: 30px;
-}
-
-/* 댓글 영역 */
 .comments-title {
-  font-size: 18px;
-  font-weight: 700;
-  color: #333;
-  margin-bottom: 20px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  font-size: 18px; font-weight: 700; color: #333;
+  margin-bottom: 20px; display: flex; align-items: center; gap: 8px;
 }
+.comments-title span { color: #a68b6a; }
 
-.comments-title span {
-  color: #a68b6a;
-}
-
-/* 댓글 입력창 */
 .comment-input-box {
-  background: white;
-  border: 1px solid #e0d8d0;
-  border-radius: 16px;
-  padding: 15px;
-  margin-bottom: 30px;
+  background: white; border: 1px solid #e0d8d0;
+  border-radius: 16px; padding: 15px; margin-bottom: 30px;
   box-shadow: 0 4px 10px rgba(0, 0, 0, 0.02);
 }
-
 .comment-input-box textarea {
-  width: 100%;
-  border: none;
-  resize: none;
-  outline: none;
-  font-size: 15px;
-  color: #333;
-  font-family: inherit;
+  width: 100%; border: none; resize: none; outline: none;
+  font-size: 15px; color: #333; font-family: inherit;
 }
-
-.comment-actions {
-  display: flex;
-  justify-content: flex-end;
-  margin-top: 10px;
-}
+.comment-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 
 .submit-comment-btn {
-  background: #5d4037;
-  color: white;
-  border: none;
-  padding: 8px 20px;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background 0.2s;
+  background: #5d4037; color: white; border: none;
+  padding: 8px 20px; border-radius: 8px; font-weight: 600; cursor: pointer;
 }
+.submit-comment-btn:disabled { background: #ccc; cursor: not-allowed; }
+.submit-comment-btn:hover:not(:disabled) { background: #4a332c; }
 
-.submit-comment-btn:disabled {
-  background: #ccc;
-  cursor: not-allowed;
-}
-
-.submit-comment-btn:hover:not(:disabled) {
-  background: #4a332c;
-}
-
-/* 댓글 목록 */
-.comment-list {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
+.comment-list { display: flex; flex-direction: column; gap: 20px; }
 
 .comment-item {
-  display: flex;
-  gap: 15px;
-  padding-bottom: 20px;
+  display: flex; gap: 15px; padding-bottom: 20px;
   border-bottom: 1px solid #f5f5f5;
 }
-
 .comment-avatar .avatar-placeholder {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: #f0ede9;
-  color: #a68b6a;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-weight: bold;
-  font-size: 18px;
+  width: 40px; height: 40px; border-radius: 50%;
+  background: #f0ede9; color: #a68b6a;
+  display: flex; align-items: center; justify-content: center;
+  font-weight: bold; font-size: 18px;
 }
-
-.comment-content {
-  flex: 1;
-}
-
+.comment-content { flex: 1; }
 .comment-header {
+  display: flex; align-items: center; gap: 10px; margin-bottom: 6px;
+}
+.comment-author { font-size: 15px; font-weight: 700; color: #333; }
+.comment-date { font-size: 13px; color: #999; }
+.comment-text { font-size: 15px; color: #555; line-height: 1.5; white-space: pre-wrap; }
+
+/* 댓글 수정/삭제 버튼 */
+.comment-btn-group {
   display: flex;
-  align-items: center;
-  gap: 10px;
-  margin-bottom: 6px;
+  gap: 6px;
+  margin-left: auto;
 }
 
-.comment-author {
-  font-size: 15px;
-  font-weight: 700;
-  color: #333;
-}
-
-.comment-date {
+.comment-edit-btn,
+.comment-delete-btn {
+  padding: 4px 10px;
   font-size: 13px;
-  color: #999;
+  font-weight: 600;
+  border-radius: 6px;
+  cursor: pointer;
+  border: 1px solid;
+  transition: all 0.2s;
 }
 
-.comment-text {
-  font-size: 15px;
-  color: #555;
-  line-height: 1.5;
-  white-space: pre-wrap;
+.comment-edit-btn {
+  background: #f8f6f3;
+  color: #5d4037;
+  border-color: #e0d8d0;
 }
+.comment-edit-btn:hover {
+  background: #5d4037;
+  color: white;
+}
+
+.comment-delete-btn {
+  background: #fff5f5;
+  color: #c62828;
+  border-color: #ffcdd2;
+}
+.comment-delete-btn:hover {
+  background: #c62828;
+  color: white;
+}
+
+/* 댓글 수정 박스 */
+.comment-edit-box {
+  margin-top: 8px;
+}
+.comment-edit-box textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1.5px solid #e0d8d0;
+  border-radius: 10px;
+  font-size: 15px;
+  font-family: inherit;
+  outline: none;
+  resize: vertical;
+  background: #fdfaf7;
+  transition: border-color 0.2s;
+}
+.comment-edit-box textarea:focus {
+  border-color: #5d4037;
+}
+.comment-edit-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.comment-cancel-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid #e0d8d0;
+  border-radius: 6px;
+  background: white;
+  color: #888;
+  cursor: pointer;
+}
+.comment-cancel-btn:hover { background: #f8f6f3; }
+
+.comment-save-btn {
+  padding: 6px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  border: none;
+  border-radius: 6px;
+  background: #5d4037;
+  color: white;
+  cursor: pointer;
+}
+.comment-save-btn:hover { background: #4a332c; }
 
 .no-comments {
-  text-align: center;
-  padding: 40px 0;
-  color: #888;
-  font-size: 15px;
-  background: #fdfdfd;
-  border-radius: 12px;
-  border: 1px dashed #ddd;
+  text-align: center; padding: 40px 0; color: #888;
+  font-size: 15px; background: #fdfdfd;
+  border-radius: 12px; border: 1px dashed #ddd;
 }
 </style>

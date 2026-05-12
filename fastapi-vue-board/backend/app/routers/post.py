@@ -7,6 +7,7 @@ from sqlalchemy import update
 from app.database import get_db
 from app.models.post import Post
 from app.models.user import User
+from app.models.interaction import PostLike
 from app.schemas.post import PostCreate, PostUpdate, PostResponse
 from app.dependencies import get_current_user
 
@@ -22,9 +23,20 @@ async def get_posts(
     region: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db)
 ):
-    # Join을 사용하여 유저 정보와 함께 가져옵니다.
-    query = select(Post, User.username).join(User, Post.author_id == User.id, isouter=True)
-    
+    # 게시글별 좋아요 수 서브쿼리
+    likes_subq = (
+        select(PostLike.post_id, func.count(PostLike.user_id).label("like_count"))
+        .group_by(PostLike.post_id)
+        .subquery()
+    )
+
+    # Post + User(작성자명) + 좋아요 수 한 번에 조회
+    query = (
+        select(Post, User.username, likes_subq.c.like_count)
+        .join(User, Post.author_id == User.id, isouter=True)
+        .outerjoin(likes_subq, Post.id == likes_subq.c.post_id)
+    )
+
     if search:
         query = query.where(Post.title.ilike(f"%{search}%") | Post.content.ilike(f"%{search}%"))
     if job_category:
@@ -34,10 +46,10 @@ async def get_posts(
 
     query = query.offset(skip).limit(limit)
     result = await db.execute(query)
-    
+
     posts = []
     for row in result.all():
-        post, username = row
+        post, username, like_count = row
         post_dict = {
             "id": post.id,
             "title": post.title,
@@ -47,11 +59,13 @@ async def get_posts(
             "author_id": post.author_id,
             "author_name": username,
             "view_count": post.view_count,
+            "like_count": like_count or 0,   # ← 실제 좋아요 수 포함
             "created_at": post.created_at,
             "updated_at": post.updated_at,
         }
         posts.append(post_dict)
     return posts
+
 
 # 인기 게시글 조회 (조회수 기준)
 @router.get("/popular", response_model=List[PostResponse])
@@ -59,6 +73,7 @@ async def get_popular_posts(db: AsyncSession = Depends(get_db)):
     query = select(Post).order_by(desc(Post.view_count)).limit(10)
     result = await db.execute(query)
     return result.scalars().all()
+
 
 # 2. 상세 조회 (GET)
 @router.get("/{post_id}", response_model=PostResponse)
@@ -71,13 +86,14 @@ async def get_post(post_id: int, db: AsyncSession = Depends(get_db)):
     row = result.first()
     if not row:
         raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
-    
+
     post, username = row
     post.author_name = username
     post.view_count += 1
     await db.commit()
     await db.refresh(post)
     return post
+
 
 from app.services.ai_service import ai_service
 
@@ -90,24 +106,24 @@ async def create_post(
 ):
     if current_user.is_suspended:
         raise HTTPException(status_code=403, detail="정지된 계정은 게시글을 작성할 수 없습니다.")
-    
+
     # 비속어/공격성 체크
     censorship_result = ai_service.check_censorship(f"{data.title} {data.content}")
     if censorship_result['is_offensive']:
         raise HTTPException(
-            status_code=400, 
+            status_code=400,
             detail=f"부적절한 표현이 감지되었습니다. (감지된 라벨: {censorship_result['label']})"
         )
-    
+
     post_data = data.model_dump()
-    # author_id가 data에 포함되어 있다면 제거하여 중복 방지
     post_data.pop('author_id', None)
-    
+
     post = Post(**post_data, author_id=current_user.id)
     db.add(post)
     await db.commit()
     await db.refresh(post)
     return post
+
 
 # 4. 게시글 수정 (PATCH)
 @router.patch("/{post_id}", response_model=PostResponse)
@@ -119,7 +135,7 @@ async def update_post(
 ):
     result = await db.execute(select(Post).where(Post.id == post_id))
     post = result.scalar()
-    
+
     if not post:
         raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
     if post.author_id != current_user.id:
@@ -133,6 +149,7 @@ async def update_post(
     await db.refresh(post)
     return post
 
+
 # 5. 게시글 삭제 (DELETE)
 @router.delete("/{post_id}")
 async def delete_post(
@@ -142,7 +159,7 @@ async def delete_post(
 ):
     result = await db.execute(select(Post).where(Post.id == post_id))
     post = result.scalar()
-    
+
     if not post:
         raise HTTPException(status_code=404, detail="게시글을 찾을 수 없습니다.")
     if post.author_id != current_user.id and current_user.role != "admin":
