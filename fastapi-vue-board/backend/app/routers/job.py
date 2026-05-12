@@ -10,6 +10,7 @@ from app.models.scrap import Scrap
 from app.schemas.job import JobCreate, JobUpdate, JobResponse
 from app.routers.auth import get_current_user
 from app.models.user import User
+from app.services.external_opportunities import fetch_external_jobs
 
 router = APIRouter(prefix="/jobs", tags=["Jobs"])
 
@@ -23,6 +24,8 @@ def require_admin(current_user: User):
 async def get_jobs(
     skip: int = 0,
     limit: int = 10,
+    include_external: bool = True,
+    external_limit: int = 30,
     search: Optional[str] = Query(None, description="제목/회사명 검색"),
     job_category: Optional[str] = Query(None, description="직무 카테고리 필터"),
     region: Optional[str] = Query(None, description="지역 필터"),
@@ -44,7 +47,35 @@ async def get_jobs(
 
     query = query.order_by(Job.created_at.desc()).offset(skip).limit(limit)
     result = await db.execute(query)
-    return result.scalars().all()
+    jobs = list(result.scalars().all())
+
+    if not include_external:
+        return jobs
+
+    external_jobs = await fetch_external_jobs(limit=min(max(external_limit, 0), 50))
+    if search:
+        lowered = search.lower()
+        external_jobs = [
+            job for job in external_jobs
+            if lowered in job["title"].lower() or lowered in job["company"].lower()
+        ]
+    if job_category:
+        external_jobs = [
+            job for job in external_jobs
+            if job_category in (job.get("job_category") or "") or job_category in (job.get("description") or "")
+        ]
+    if region:
+        external_jobs = [
+            job for job in external_jobs
+            if region.lower() in (job.get("region") or "").lower()
+        ]
+    if experience:
+        external_jobs = [
+            job for job in external_jobs
+            if experience in (job.get("experience") or "")
+        ]
+
+    return jobs + external_jobs
 
 # 2. 채용공고 상세 조회
 @router.get("/{job_id}", response_model=JobResponse)

@@ -142,6 +142,43 @@
               </form>
             </div>
           </section>
+
+          <section class="double-shell settings-section">
+            <div class="double-core section-core">
+              <div class="scrap-head">
+                <h2 class="section-title no-border">내 스크랩</h2>
+                <button class="btn-sm-ghost" type="button" :disabled="scrapsLoading" @click="fetchMyScraps">
+                  새로고침
+                </button>
+              </div>
+
+              <p v-if="scrapsError" class="error-msg">{{ scrapsError }}</p>
+              <div v-if="scrapsLoading" class="scrap-status">스크랩한 항목을 불러오는 중입니다.</div>
+              <div v-else-if="myScraps.length === 0" class="scrap-status">아직 스크랩한 채용 공고나 공모전이 없습니다.</div>
+              <div v-else class="scrap-list">
+                <article v-for="scrap in myScraps" :key="scrap.id" class="scrap-item">
+                  <div class="scrap-main">
+                    <span class="scrap-type">{{ scrap.scrap_type === 'job' ? '채용 공고' : '공모전' }}</span>
+                    <h3>{{ scrapTitle(scrap) }}</h3>
+                    <p>{{ scrapMeta(scrap) }}</p>
+                    <span class="scrap-date">스크랩 {{ formatScrapDate(scrap.created_at) }}</span>
+                  </div>
+                  <div class="scrap-actions">
+                    <a
+                      v-if="scrapUrl(scrap)"
+                      class="scrap-link"
+                      :href="scrapUrl(scrap)"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      상세보기
+                    </a>
+                    <button class="scrap-remove" type="button" @click="removeScrap(scrap.id)">삭제</button>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </section>
@@ -149,7 +186,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/api/axios'
@@ -163,6 +200,14 @@ onMounted(() => {
   if (!authStore.isLoggedIn) { router.push('/login'); return }
   profileForm.username = user.value?.username ?? ''
   profileForm.bio = user.value?.bio ?? ''
+  fetchMyScraps()
+  window.addEventListener('focus', fetchMyScraps)
+  window.addEventListener('scraps-updated', fetchMyScraps)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('focus', fetchMyScraps)
+  window.removeEventListener('scraps-updated', fetchMyScraps)
 })
 
 // ── 아바타
@@ -276,6 +321,57 @@ async function handleChangePassword() {
   } finally {
     pwLoading.value = false
   }
+}
+
+// ── 스크랩 목록
+const myScraps = ref([])
+const scrapsLoading = ref(false)
+const scrapsError = ref('')
+
+async function fetchMyScraps() {
+  scrapsLoading.value = true
+  scrapsError.value = ''
+  try {
+    const { data } = await api.get('/scraps/')
+    myScraps.value = Array.isArray(data) ? data.filter((scrap) => scrap.job || scrap.contest || scrap.title) : []
+  } catch (err) {
+    scrapsError.value = err.response?.data?.detail || '스크랩 목록을 불러오지 못했습니다'
+    myScraps.value = []
+  } finally {
+    scrapsLoading.value = false
+  }
+}
+
+async function removeScrap(scrapId) {
+  try {
+    await api.delete(`/scraps/${scrapId}`)
+    myScraps.value = myScraps.value.filter((scrap) => scrap.id !== scrapId)
+  } catch (err) {
+    scrapsError.value = err.response?.data?.detail || '스크랩 삭제에 실패했습니다'
+  }
+}
+
+function scrapTitle(scrap) {
+  return scrap.job?.title || scrap.contest?.title || scrap.title || '제목 없음'
+}
+
+function scrapMeta(scrap) {
+  if (scrap.job) {
+    return [scrap.job.company, scrap.job.region, scrap.job.experience].filter(Boolean).join(' · ') || '채용 정보'
+  }
+  if (scrap.contest) {
+    return [scrap.contest.organizer, scrap.contest.category, scrap.contest.target].filter(Boolean).join(' · ') || '공모전 정보'
+  }
+  return scrap.subtitle || (scrap.scrap_type === 'job' ? '채용 정보' : '공모전 정보')
+}
+
+function scrapUrl(scrap) {
+  return scrap.job?.external_url || scrap.contest?.external_url || scrap.external_url || ''
+}
+
+function formatScrapDate(value) {
+  if (!value) return ''
+  return new Date(value).toLocaleDateString('ko-KR', { year: 'numeric', month: 'short', day: 'numeric' })
 }
 </script>
 
@@ -549,6 +645,12 @@ export default { components: { EyeIcon } }
   border-bottom: 1px solid rgba(88, 70, 53, 0.08);
 }
 
+.section-title.no-border {
+  margin-bottom: 0;
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 .settings-form {
   display: flex;
   flex-direction: column;
@@ -641,6 +743,106 @@ export default { components: { EyeIcon } }
   text-align: center;
 }
 
+.scrap-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.scrap-status {
+  padding: 18px;
+  border: 1px solid rgba(88, 70, 53, 0.1);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.52);
+  color: var(--color-muted);
+  font-size: 14px;
+}
+
+.scrap-list {
+  display: grid;
+  gap: 12px;
+}
+
+.scrap-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: center;
+  padding: 16px;
+  border: 1px solid rgba(88, 70, 53, 0.1);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.68);
+}
+
+.scrap-main {
+  min-width: 0;
+}
+
+.scrap-type {
+  display: inline-flex;
+  margin-bottom: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: rgba(196, 142, 102, 0.12);
+  color: var(--color-accent);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.scrap-main h3 {
+  margin: 0 0 6px;
+  color: var(--color-ink);
+  font-size: 1rem;
+  line-height: 1.35;
+  word-break: keep-all;
+}
+
+.scrap-main p {
+  margin: 0 0 8px;
+  color: var(--color-muted);
+  font-size: 0.86rem;
+  line-height: 1.45;
+}
+
+.scrap-date {
+  color: #9f9a90;
+  font-size: 12px;
+}
+
+.scrap-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.scrap-link,
+.scrap-remove {
+  height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scrap-link {
+  background: #2f2722;
+  color: #ffffff;
+  border: 1px solid #2f2722;
+}
+
+.scrap-remove {
+  background: transparent;
+  color: #8a4b35;
+  border: 1px solid rgba(138, 75, 53, 0.22);
+}
+
 .btn-save {
   height: 46px;
   background: linear-gradient(135deg, #2f2722, #7e5a41);
@@ -691,6 +893,15 @@ export default { components: { EyeIcon } }
 
   .page-shell {
     width: min(100% - 24px, 1200px);
+  }
+
+  .scrap-item {
+    grid-template-columns: 1fr;
+  }
+
+  .scrap-actions {
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
 }
 </style>

@@ -13,7 +13,13 @@ class Scrap(Base):
     job_id = Column(Integer, ForeignKey("jobs.id", ondelete="CASCADE"), nullable=True)
     contest_id = Column(Integer, ForeignKey("contests.id", ondelete="CASCADE"), nullable=True)
     scrap_type = Column(String, nullable=False)
+    external_id = Column(String, nullable=True)
+    title = Column(String, nullable=True)
+    subtitle = Column(String, nullable=True)
+    external_url = Column(String, nullable=True)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
     user = relationship("User", back_populates="scraps")
     post = relationship("Post", back_populates="scraps")
+    job = relationship("Job")
+    contest = relationship("Contest")

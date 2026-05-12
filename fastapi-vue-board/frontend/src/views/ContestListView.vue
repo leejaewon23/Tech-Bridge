@@ -31,18 +31,19 @@
 
     <div class="contest-grid">
       <div v-for="(contest, index) in sortedContests" :key="contest.id" class="contest-card card card-hidden"
-        :style="{ '--index': index + 2 }">
+        :class="{ 'no-link': !contest.externalUrl }" :style="{ '--index': index + 2 }" @click="openExternal(contest)">
 
         <div class="card-body">
           <div class="card-top-status">
-            <button class="scrap-btn" @click.stop="toggleScrap(contest.id, 'contest')"
-              :class="{ scrapped: scrappedIds.includes(contest.id + '_contest') }">
+            <button class="scrap-btn" @click.stop="toggleScrap(contest, 'contest')"
+              :class="{ scrapped: isScrapped(contest, 'contest') }"
+              :title="isScrapped(contest, 'contest') ? '스크랩 취소' : '스크랩'">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="bookmark-icon">
                 <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
               </svg>
             </button>
-            <span class="d-day-tag" :class="{ 'urgent': contest.dDay <= 7 }">
-              {{ contest.dDay === 0 ? '오늘 마감' : `D-${contest.dDay}` }}
+            <span class="d-day-tag" :class="{ 'urgent': contest.dDay !== null && contest.dDay <= 7 }">
+              {{ contest.dDay === null ? '상시/확인' : contest.dDay === 0 ? '오늘 마감' : `D-${contest.dDay}` }}
             </span>
             <span class="view-count">조회 {{ (contest.views || 0).toLocaleString() }}</span>
           </div>
@@ -81,15 +82,23 @@
         </div>
 
         <div class="card-action">
-          <button class="apply-btn">공모전 상세정보</button>
+          <button class="apply-btn" :disabled="!contest.externalUrl" @click.stop="openExternal(contest)">
+            {{ contest.externalUrl ? '공모전 상세정보' : '외부 링크 준비중' }}
+          </button>
         </div>
       </div>
     </div>
+
+    <div v-if="isLoading" class="status-box">공모전 정보를 불러오는 중입니다.</div>
+    <div v-else-if="loadError" class="status-box error">{{ loadError }}</div>
+    <div v-else-if="sortedContests.length === 0" class="status-box">조건에 맞는 공모전이 없습니다.</div>
   </div>
 </template>
 
 <script>
-import axios from 'axios';
+import api from '@/api/axios';
+
+const THEME_COLORS = ['#FEE500', '#03C75A', '#0747AD', '#1e3a8a', '#5d4037', '#0050FF', '#2f855a'];
 
 export default {
   data() {
@@ -100,13 +109,11 @@ export default {
       selectedCategory: '전체',
       categories: ['전체', '기획', '아이디어', '디자인', '개발/SW', '논문/학술'],
       currentSort: 'popular',
-      contests: [
-        { id: 1, organizer: 'Google', title: '2025 AI/ML 챌린지', dDay: 7, target: '일반인/학생', prize: '총 50,000,000', benefit: '인턴십 기회', views: 1234, date: '2026-04-10', themeColor: '#FEE500', logoText: 'G', tags: ['AI/ML', '딥러닝', 'Python'], category: '개발/SW' },
-        { id: 2, organizer: '네이버', title: '웹서비스 개발 공모전', dDay: 5, target: '일반인/학생', prize: '총 30,000,000', benefit: '입사 지원권', views: 892, date: '2026-04-15', themeColor: '#03C75A', logoText: 'N', tags: ['웹개발', 'React', 'Node.js'], category: '개발/SW' },
-        { id: 3, organizer: '삼성전자', title: '제 8회 삼성 보안 기술 포럼', dDay: 15, target: '대학(원)생', prize: '총 50,000,000', benefit: '채용 가산점', views: 520, date: '2026-04-17', themeColor: '#0747AD', logoText: 'S', tags: ['보안', '해킹', '논문'], category: '논문/학술' },
-        { id: 4, organizer: '과학기술정보통신부', title: '공공데이터 활용 창업경진대회', dDay: 3, target: '전국민', prize: '총 100,000,000', benefit: '창업 지원', views: 410, date: '2026-04-16', themeColor: '#1e3a8a', logoText: 'G', tags: ['창업', '공공데이터', '기획'], category: '기획' },
-        { id: 5, organizer: '카카오', title: 'Kakao Arena: 쇼핑 추천 시스템', dDay: 20, target: '일반인/학생', prize: '총 20,000,000', benefit: '인턴십 기회', views: 730, date: '2026-04-10', themeColor: '#FEE500', logoText: 'K', tags: ['추천시스템', '데이터분석'], category: '개발/SW' },
-      ]
+      contests: [],
+      isLoading: false,
+      loadError: '',
+      refreshTimer: null,
+      refreshIntervalMs: 60000
     }
   },
   computed: {
@@ -162,19 +169,40 @@ export default {
   mounted() {
     this.$nextTick(() => {
       setTimeout(async () => {
-        try {
-          this.initReveal();
-          await Promise.allSettled([
-            this.fetchCurrentUser(),
-            this.fetchMyScraps()
-          ]);
-        } catch (error) {
-          console.error("초기화 중 오류 발생:", error);
-        }
+        await this.initializePage();
       }, 200);
     });
   },
+  beforeUnmount() {
+    this.stopAutoRefresh();
+  },
   methods: {
+    async initializePage() {
+      try {
+        await Promise.allSettled([
+          this.fetchContests(),
+          this.fetchCurrentUser(),
+          this.fetchMyScraps()
+        ]);
+        this.initReveal();
+        this.startAutoRefresh();
+      } catch (error) {
+        console.error("초기화 중 오류 발생:", error);
+      }
+    },
+    startAutoRefresh() {
+      this.stopAutoRefresh();
+      this.refreshTimer = window.setInterval(() => {
+        this.fetchContests({ silent: true });
+        this.fetchMyScraps();
+      }, this.refreshIntervalMs);
+    },
+    stopAutoRefresh() {
+      if (this.refreshTimer) {
+        window.clearInterval(this.refreshTimer);
+        this.refreshTimer = null;
+      }
+    },
     initReveal() {
       const observerCallback = (entries) => {
         entries.forEach((entry) => {
@@ -194,13 +222,84 @@ export default {
       }
       targets.forEach((el) => observer.observe(el));
     },
+    async fetchContests(options = {}) {
+      const silent = Boolean(options.silent);
+      if (!silent) {
+        this.isLoading = true;
+        this.loadError = '';
+      }
+      try {
+        const { data } = await api.get('/contests/', { params: { limit: 100 } });
+        this.contests = Array.isArray(data) ? data.map(this.mapContest) : [];
+        this.$nextTick(() => this.initReveal());
+      } catch (e) {
+        console.error('공모전 로드 실패:', e);
+        if (!silent) {
+          this.loadError = '공모전 정보를 불러오지 못했습니다. 백엔드 서버 상태를 확인해 주세요.';
+          this.contests = [];
+        }
+      } finally {
+        if (!silent) this.isLoading = false;
+      }
+    },
+    mapContest(contest) {
+      const index = Math.max(0, Number(contest.id || 1) - 1);
+      const description = contest.description || '';
+      const tags = description
+        .split(/[,#\n]/)
+        .map((item) => item.trim())
+        .filter(Boolean)
+        .slice(0, 3);
+
+      return {
+        id: contest.id,
+        organizer: contest.organizer || '주최 미정',
+        title: contest.title || '제목 없음',
+        dDay: this.getDday(contest.deadline),
+        target: contest.target || '제한 없음',
+        prize: contest.prize || '시상 내역 확인',
+        benefit: contest.start_date ? `시작 ${this.formatDate(contest.start_date)}` : '상세 페이지 확인',
+        views: contest.scrap_count || 0,
+        date: contest.created_at,
+        themeColor: THEME_COLORS[index % THEME_COLORS.length],
+        logoText: (contest.organizer || 'C').trim().charAt(0).toUpperCase(),
+        tags: tags.length ? tags : [contest.category || '공모전'],
+        category: contest.category || '전체',
+        externalUrl: this.normalizeUrl(contest.external_url),
+        isExternal: Boolean(contest.is_external),
+        source: contest.source || ''
+      };
+    },
+    getDday(deadline) {
+      if (!deadline) return null;
+      const today = new Date();
+      const end = new Date(deadline);
+      today.setHours(0, 0, 0, 0);
+      end.setHours(0, 0, 0, 0);
+      return Math.max(0, Math.ceil((end - today) / (1000 * 60 * 60 * 24)));
+    },
+    formatDate(date) {
+      if (!date) return '';
+      return new Date(date).toLocaleDateString('ko-KR', { month: 'short', day: 'numeric' });
+    },
+    normalizeUrl(url) {
+      if (!url || typeof url !== 'string') return '';
+      const trimmed = url.trim();
+      if (!trimmed) return '';
+      return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    },
+    openExternal(contest) {
+      if (!contest.externalUrl) {
+        alert('아직 연결된 외부 공모전 링크가 없습니다.');
+        return;
+      }
+      window.open(contest.externalUrl, '_blank', 'noopener,noreferrer');
+    },
     async fetchCurrentUser() {
       const token = localStorage.getItem('access_token');
       if (!token) return;
       try {
-        const res = await axios.get('http://localhost:8000/auth/me', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const res = await api.get('/auth/me');
         this.currentUserId = res.data.id;
       } catch (e) { console.error("사용자 정보 로드 실패"); }
     },
@@ -208,51 +307,65 @@ export default {
       const token = localStorage.getItem('access_token');
       if (!token) return;
       try {
-        const res = await axios.get('http://localhost:8000/scraps/', {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const res = await api.get('/scraps/');
         if (res.data && Array.isArray(res.data)) {
-          this.scrappedIds = res.data.map(s =>
-            s.job_id ? s.job_id + '_job' : s.contest_id + '_contest'
-          );
+          this.scrappedIds = res.data.map(this.getScrapKeyFromResponse).filter(Boolean);
         }
       } catch (e) { this.scrappedIds = []; }
     },
-    async toggleScrap(targetId, type) {
+    getScrapKeyFromResponse(scrap) {
+      if (scrap.external_id) return `${scrap.scrap_type}:external:${scrap.external_id}`;
+      if (scrap.job_id) return `job:${scrap.job_id}`;
+      if (scrap.contest_id) return `contest:${scrap.contest_id}`;
+      return '';
+    },
+    getScrapKey(item, type) {
+      return item.isExternal ? `${type}:external:${item.id}` : `${type}:${item.id}`;
+    },
+    isScrapped(item, type) {
+      return this.scrappedIds.includes(this.getScrapKey(item, type));
+    },
+    buildScrapPayload(item, type) {
+      return {
+        scrap_type: type,
+        target_id: item.id,
+        title: item.title,
+        subtitle: [item.organizer, item.category, item.target].filter(Boolean).join(' · '),
+        external_url: item.externalUrl,
+        is_external: item.isExternal
+      };
+    },
+    async toggleScrap(item, type) {
       const token = localStorage.getItem('access_token');
       if (!token) {
         alert('로그인 후 이용할 수 있습니다.');
         return;
       }
 
-      const key = `${targetId}_${type}`;
+      const key = this.getScrapKey(item, type);
       const isScrapped = this.scrappedIds.includes(key);
 
       try {
         if (isScrapped) {
-          const res = await axios.get('http://localhost:8000/scraps/', {
-            headers: { Authorization: `Bearer ${token}` }
-          });
+          this.scrappedIds = this.scrappedIds.filter(id => id !== key);
+          const res = await api.get('/scraps/');
 
           if (res.data && Array.isArray(res.data)) {
             // 공모전이므로 contest_id로 비교
-            const scrap = res.data.find(s => s.contest_id === targetId);
+            const scrap = res.data.find(s => this.getScrapKeyFromResponse(s) === key);
             if (scrap) {
-              await axios.delete(`http://localhost:8000/scraps/${scrap.id}`, {
-                headers: { Authorization: `Bearer ${token}` }
-              });
-              this.scrappedIds = this.scrappedIds.filter(id => id !== key);
+              await api.delete(`/scraps/${scrap.id}`);
             }
           }
         } else {
-          await axios.post('http://localhost:8000/scraps/',
-            { scrap_type: type, target_id: targetId },
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
           this.scrappedIds = [...this.scrappedIds, key];
+          await api.post('/scraps/', this.buildScrapPayload(item, type));
         }
+        window.dispatchEvent(new CustomEvent('scraps-updated'));
       } catch (e) {
         console.error("스크랩 처리 중 에러:", e);
+        await this.fetchMyScraps();
+        alert(e.response?.data?.detail || '스크랩 처리 중 오류가 발생했습니다.');
       }
     }
   }
@@ -340,6 +453,10 @@ export default {
 
   /* 마우스 커서 모양 변경 */
   cursor: pointer;
+}
+
+.card.no-link {
+  cursor: default;
 }
 
 .card:hover {
@@ -498,6 +615,32 @@ export default {
   color: white;
 }
 
+.apply-btn:disabled {
+  cursor: not-allowed;
+  color: #aaa;
+  background: #f3f3f3;
+}
+
+.apply-btn:disabled:hover {
+  color: #aaa;
+  background: #f3f3f3;
+}
+
+.status-box {
+  margin-top: 24px;
+  padding: 24px;
+  border-radius: 12px;
+  background: #f8f6f3;
+  color: #5d4037;
+  text-align: center;
+  font-weight: 700;
+}
+
+.status-box.error {
+  background: #ffebee;
+  color: #c62828;
+}
+
 /* 배경과 테두리를 없앤 스크랩 버튼 */
 .scrap-btn {
   background: none;
@@ -516,6 +659,17 @@ export default {
 /* 호버 시 살짝 커지는 효과 */
 .scrap-btn:hover {
   transform: scale(1.1);
+}
+
+.scrap-btn:disabled,
+.scrap-btn.disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.scrap-btn:disabled:hover,
+.scrap-btn.disabled:hover {
+  transform: none;
 }
 
 /* 북마크 아이콘 기본 스타일 */
@@ -582,6 +736,15 @@ export default {
 @media (max-width: 900px) {
   .contest-grid {
     grid-template-columns: 1fr;
+  }
+
+  .filter-top-row {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .search-input {
+    width: 100%;
   }
 }
 </style>
