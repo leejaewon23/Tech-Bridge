@@ -9,7 +9,7 @@ from app.models.job import Job
 from app.models.notification import Notification
 from app.models.password_reset import PasswordResetToken
 from app.models.post import Post
-from app.models.report import Report
+from app.models.report import Report, CommunityReport
 from app.models.scrap import Scrap
 from app.models.user import User
 
@@ -32,6 +32,7 @@ __all__ = [
     "PostBookmark",
     "PostLike",
     "PostRecommend",
+    "CommunityReport",
     "Report",
     "Scrap",
     "User",

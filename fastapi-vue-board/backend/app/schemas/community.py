@@ -1,4 +1,4 @@
-from pydantic import BaseModel, computed_field
+from pydantic import BaseModel
 from datetime import datetime
 from typing import List, Optional
 
@@ -10,8 +10,14 @@ from typing import List, Optional
 class CommunityCreate(BaseModel):
     title: str
     content: Optional[str] = None
-    category: str
+    category: str           # "job" | "career" | "project"
     is_anonymous: bool = False
+
+
+class CommunityUpdate(BaseModel):
+    title: Optional[str] = None
+    content: Optional[str] = None
+    category: Optional[str] = None
 
 
 class CommunityRead(BaseModel):
@@ -20,10 +26,11 @@ class CommunityRead(BaseModel):
     content: Optional[str] = None
     category: str
     is_anonymous: bool
-    owner_id: Optional[int] = None   # 익명이면 None
+    owner_id: Optional[int] = None
+    author_name: Optional[str] = None   # 익명이면 None → 프론트에서 '익명' 표시
     created_at: datetime
     updated_at: Optional[datetime] = None
-    like_count: int = 0              # 라우터에서 계산해서 넣거나 프로퍼티로 처리
+    like_count: int = 0
     comment_count: int = 0
 
     class Config:
@@ -37,24 +44,47 @@ class CommunityRead(BaseModel):
 class CommunityCommentCreate(BaseModel):
     content: str
     is_anonymous: bool = False
-    parent_id: Optional[int] = None  # None이면 댓글, 값 있으면 대댓글
+    parent_id: Optional[int] = None
+
+
+class CommunityCommentUpdate(BaseModel):
+    content: str
 
 
 class CommunityCommentRead(BaseModel):
     id: int
     community_id: int
-    user_id: Optional[int] = None    # 익명이면 None
+    user_id: Optional[int] = None
+    author_name: Optional[str] = None
     content: str
     is_anonymous: bool
     parent_id: Optional[int] = None
     created_at: datetime
     updated_at: Optional[datetime] = None
     like_count: int = 0
-    replies: List["CommunityCommentRead"] = []  # 대댓글 목록 (재귀)
+    replies: List["CommunityCommentRead"] = []
 
     class Config:
         from_attributes = True
 
 
-# 재귀 모델 참조 해결
 CommunityCommentRead.model_rebuild()
+
+
+# ─────────────────────────────────────────
+# 커뮤니티 신고
+# ─────────────────────────────────────────
+
+class CommunityReportCreate(BaseModel):
+    reason: str
+
+
+class CommunityReportResponse(BaseModel):
+    id: int
+    community_id: int
+    reporter_id: int
+    reason: str
+    is_resolved: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
