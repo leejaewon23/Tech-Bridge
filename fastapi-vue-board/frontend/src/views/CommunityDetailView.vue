@@ -4,7 +4,19 @@
     <!-- 게시글 헤더 -->
     <header class="post-header reveal">
       <span class="category-badge">{{ categoryLabel(post.category) }}</span>
-      <h1 class="post-title">{{ post.title }}</h1>
+      <div class="title-row">
+        <h1 class="post-title">{{ post.title }}</h1>
+        <button
+          v-if="currentUserId && !post.is_anonymous && post.owner_id && post.owner_id !== currentUserId"
+          class="msg-action-btn"
+          @click="startChat"
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+          메시지 보내기
+        </button>
+      </div>
       <div class="post-meta">
         <span>작성자: {{ post.is_anonymous ? '익명' : (post.author_name || `User_${post.owner_id}`) }}</span>
         <span class="divider">|</span>
@@ -152,6 +164,7 @@
 
 <script>
 import axios from 'axios';
+import api from '@/api/axios';
 
 export default {
   data() {
@@ -299,6 +312,28 @@ export default {
       }
     },
 
+    async startChat() {
+      const token = localStorage.getItem('access_token');
+      if (!token) {
+        alert('로그인 후 메시지를 보낼 수 있습니다.');
+        this.$router.push('/login');
+        return;
+      }
+      if (this.post.is_anonymous || !this.post.owner_id || this.post.owner_id === this.currentUserId) return;
+
+      try {
+        const res = await api.post('/chat/rooms', {
+          name: `${this.post.author_name || `User_${this.post.owner_id}`}님과의 대화`,
+          type: 'direct',
+          member_ids: [this.post.owner_id],
+        });
+        this.$router.push({ path: '/chat', query: { room: res.data.id } });
+      } catch (e) {
+        console.error('채팅 시작 실패:', e);
+        alert(e.response?.data?.detail || '상대방과 연결할 수 없습니다.');
+      }
+    },
+
     startEditComment(comment) {
       this.editingCommentId = comment.id;
       this.editingContent = comment.content;
@@ -432,6 +467,13 @@ export default {
   border-bottom: 2px solid #f0ede9;
   padding-bottom: 28px;
 }
+.title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 18px;
+  margin-bottom: 16px;
+}
 .category-badge {
   display: inline-block;
   background: #f8f3ef;
@@ -448,7 +490,29 @@ export default {
   font-weight: 800;
   color: #1a1a1a;
   line-height: 1.3;
-  margin-bottom: 16px;
+  margin-bottom: 0;
+  flex: 1;
+}
+.msg-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding: 10px 18px;
+  border: 1.5px solid #ebdccf;
+  border-radius: 12px;
+  background: #fdf5f0;
+  color: #835d43;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+.msg-action-btn:hover {
+  background: #835d43;
+  color: white;
+  border-color: #835d43;
+  transform: translateY(-2px);
 }
 .post-meta {
   display: flex;
@@ -801,6 +865,17 @@ export default {
 }
 .modal-submit:hover:not(:disabled) { background: #3e2723; }
 .modal-submit:disabled { opacity: 0.5; cursor: not-allowed; }
+
+@media (max-width: 768px) {
+  .title-row {
+    flex-direction: column;
+  }
+
+  .msg-action-btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
 
 .reveal { animation: fadeUp 0.6s ease-out forwards; }
 @keyframes fadeUp {

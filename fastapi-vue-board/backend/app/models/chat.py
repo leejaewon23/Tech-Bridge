@@ -38,6 +38,11 @@ class ChatMessage(Base):
     room_id    = Column(Integer, ForeignKey("chat_rooms.id", ondelete="CASCADE"), nullable=False)
     sender_id  = Column(Integer, ForeignKey("users.id",      ondelete="SET NULL"), nullable=True)
     content    = Column(Text, nullable=False)
+    message_type = Column(String(20), default="text", nullable=False)
+    file_url   = Column(String(500), nullable=True)
+    file_name  = Column(String(255), nullable=True)
+    file_size  = Column(Integer, nullable=True)
+    file_content_type = Column(String(100), nullable=True)
     is_read    = Column(Boolean, default=False)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 

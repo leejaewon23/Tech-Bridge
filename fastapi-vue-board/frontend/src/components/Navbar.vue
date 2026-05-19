@@ -176,11 +176,32 @@
         </template>
       </div>
     </div>
+
+    <div v-if="notifStore.popupNotifications.length" class="popupNotifications">
+      <button
+        v-for="popup in notifStore.popupNotifications"
+        :key="popup.id"
+        class="notification-toast"
+        type="button"
+        @click="openPopupNotification(popup)"
+      >
+        <span class="toast-icon">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          </svg>
+        </span>
+        <span class="toast-body">
+          <strong>새 채팅 알림</strong>
+          <span>{{ popup.message }}</span>
+        </span>
+        <span class="toast-close" @click.stop="notifStore.dismissPopup(popup.id)">×</span>
+      </button>
+    </div>
   </header>
 </template>
 
 <script setup>
-import { onMounted, onUnmounted, ref, nextTick } from 'vue'
+import { onMounted, onUnmounted, ref, nextTick, watch } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationStore } from '@/stores/NotificationStore'  // ★ 추가
@@ -228,7 +249,7 @@ const notifRef  = ref(null)
 
 function toggleNotif() {
   notifOpen.value = !notifOpen.value
-  if (notifOpen.value && !notifStore.notifications.length) {
+  if (notifOpen.value) {
     notifStore.fetchNotifications()
   }
 }
@@ -243,6 +264,11 @@ function handleNotifClick(n) {
   }
   const path = n.related_id && pathMap[n.related_type]
   if (path) { router.push(path); notifOpen.value = false }
+}
+
+function openPopupNotification(n) {
+  notifStore.dismissPopup(n.id)
+  handleNotifClick(n)
 }
 
 function timeAgo(isoStr) {
@@ -274,15 +300,24 @@ function onClickOutside(event) {
 onMounted(() => {
   document.addEventListener('click', onClickOutside)
   authStore.fetchMe()
-
-  // ★ 로그인 상태면 WebSocket 연결 (토큰 키 이름은 authStore에 맞게 수정)
-  const token = authStore.accessToken
-  if (token) notifStore.connectWs(token)
 })
 
 onUnmounted(() => {
   document.removeEventListener('click', onClickOutside)
 })
+
+watch(
+  () => authStore.token,
+  (token) => {
+    if (token) {
+      notifStore.connectWs(token)
+      notifStore.fetchNotifications()
+    } else {
+      notifStore.disconnectWs()
+    }
+  },
+  { immediate: true },
+)
 </script>
 
 <style scoped>
@@ -614,6 +649,83 @@ onUnmounted(() => {
 .dropdown-fade-leave-active { transition: opacity .10s, transform .10s; }
 .dropdown-fade-enter-from,
 .dropdown-fade-leave-to { opacity: 0; transform: translateY(-6px); }
+
+.popupNotifications {
+  position: fixed;
+  top: 88px;
+  right: 24px;
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: min(340px, calc(100vw - 32px));
+}
+
+.notification-toast {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  width: 100%;
+  padding: 14px;
+  border: 1px solid rgba(196, 142, 102, 0.2);
+  border-radius: 16px;
+  background: rgba(255, 251, 246, 0.98);
+  color: #312821;
+  box-shadow: 0 20px 50px -28px rgba(76, 56, 41, 0.45);
+  cursor: pointer;
+  text-align: left;
+}
+
+.toast-icon {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  background: rgba(39, 174, 96, 0.12);
+  color: #1e8449;
+}
+
+.toast-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.toast-body strong {
+  font-size: 0.88rem;
+  font-weight: 800;
+}
+
+.toast-body span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #5d4a38;
+}
+
+.toast-close {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #a68b6a;
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.toast-close:hover {
+  background: rgba(196, 142, 102, 0.12);
+}
 
 /* ── 반응형 (기존 유지) */
 @media (max-width: 900px) {

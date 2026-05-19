@@ -60,6 +60,12 @@ const router = createRouter({
       meta: { requiresAuth: true },
     },
     {
+      path: '/chat/:roomId',
+      name: 'chat-room',
+      component: () => import('../views/ChatView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
       path: '/posts/:id',
       name: 'PostDetail',
       component: () => import('../views/PostDetailView.vue'),

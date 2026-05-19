@@ -1,9 +1,12 @@
-from fastapi import APIRouter, Depends, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, WebSocket, WebSocketDisconnect
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import select, and_, func, desc
 from sqlalchemy.orm import selectinload
 from typing import List
 from jose import JWTError
+from pathlib import Path
+from uuid import uuid4
+import asyncio
 
 from app.database import get_db, AsyncSessionLocal
 from app.models.user import User
@@ -13,42 +16,57 @@ from app.schemas.chat import (
     ChatMemberResponse, ChatMessageResponse
 )
 from app.core.security import decode_token
+from app.dependencies import get_current_user
 
 router = APIRouter(prefix="/chat", tags=["Chat"])
 
-
-# ── 현재 유저 가져오기
-async def get_current_user(token: str, db: AsyncSession = Depends(get_db)):
-    try:
-        payload = decode_token(token)
-        user_id = int(payload.get("sub"))
-    except (JWTError, TypeError, ValueError):
-        raise HTTPException(status_code=401, detail="토큰이 유효하지 않습니다")
-    result = await db.execute(select(User).where(User.id == user_id))
-    user = result.scalar_one_or_none()
-    if not user:
-        raise HTTPException(status_code=404, detail="유저를 찾을 수 없습니다")
-    return user
+ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+ALLOWED_FILE_EXTENSIONS = {".pdf", ".txt", ".doc", ".docx", ".xls", ".xlsx", ".ppt", ".pptx", ".zip"}
+MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024
+CHAT_UPLOAD_DIR = Path("uploads/chat")
 
 
 # ── WebSocket 연결 관리
 class ConnectionManager:
     def __init__(self):
-        self.active: dict[int, list[WebSocket]] = {}
+        self.active: dict[int, dict[int, list[WebSocket]]] = {}
 
-    def add(self, room_id: int, ws: WebSocket):
-        self.active.setdefault(room_id, []).append(ws)
+    def add(self, room_id: int, user_id: int, ws: WebSocket):
+        room_connections = self.active.setdefault(room_id, {})
+        room_connections.setdefault(user_id, []).append(ws)
 
-    def disconnect(self, room_id: int, ws: WebSocket):
-        if room_id in self.active:
-            self.active[room_id].remove(ws)
+    def disconnect(self, room_id: int, user_id: int, ws: WebSocket):
+        room_connections = self.active.get(room_id)
+        if not room_connections:
+            return
+        user_connections = room_connections.get(user_id)
+        if not user_connections:
+            return
+        try:
+            user_connections.remove(ws)
+        except ValueError:
+            pass
+        if not user_connections:
+            room_connections.pop(user_id, None)
+        if not room_connections:
+            self.active.pop(room_id, None)
 
-    async def broadcast(self, room_id: int, message: str):
-        for ws in self.active.get(room_id, []):
-            try:
-                await ws.send_text(message)
-            except:
-                pass
+    def online_user_ids(self, room_id: int) -> list[int]:
+        return sorted(self.active.get(room_id, {}).keys())
+
+    async def broadcast(self, room_id: int, message: dict):
+        for user_connections in list(self.active.get(room_id, {}).values()):
+            for ws in list(user_connections):
+                try:
+                    await ws.send_json(message)
+                except:
+                    pass
+
+    async def broadcast_presence(self, room_id: int):
+        await self.broadcast(room_id, {
+            "event": "presence",
+            "online_user_ids": self.online_user_ids(room_id),
+        })
 
 
 manager = ConnectionManager()
@@ -245,7 +263,64 @@ async def mark_as_read(
     return {"message": f"{len(messages)}개의 메시지를 읽음 처리했습니다"}
 
 
-# ── 8. WebSocket 실시간 메시지 전송
+# ── 8. 첨부파일 업로드 메시지 전송
+@router.post("/rooms/{room_id}/attachments", response_model=ChatMessageResponse, status_code=201)
+async def upload_attachment(
+    room_id: int,
+    file: UploadFile = File(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    await _check_member(room_id, current_user.id, db)
+
+    original_name = Path(file.filename or "attachment").name
+    extension = Path(original_name).suffix.lower()
+    allowed_extensions = ALLOWED_IMAGE_EXTENSIONS | ALLOWED_FILE_EXTENSIONS
+    if extension not in allowed_extensions:
+        raise HTTPException(status_code=400, detail="지원하지 않는 파일 형식입니다")
+
+    payload = await file.read()
+    file_size = len(payload)
+    if file_size > MAX_ATTACHMENT_BYTES:
+        raise HTTPException(status_code=400, detail="첨부파일은 10MB 이하만 업로드할 수 있습니다")
+
+    message_type = "image" if extension in ALLOWED_IMAGE_EXTENSIONS else "file"
+    room_dir = CHAT_UPLOAD_DIR / str(room_id)
+    room_dir.mkdir(parents=True, exist_ok=True)
+    stored_name = f"{uuid4().hex}{extension}"
+    stored_path = room_dir / stored_name
+    await asyncio.to_thread(stored_path.write_bytes, payload)
+
+    file_url = f"/uploads/chat/{room_id}/{stored_name}"
+    message = ChatMessage(
+        room_id=room_id,
+        sender_id=current_user.id,
+        content=original_name,
+        message_type=message_type,
+        file_url=file_url,
+        file_name=original_name,
+        file_size=file_size,
+        file_content_type=file.content_type,
+    )
+    db.add(message)
+    await db.commit()
+    await db.refresh(message)
+
+    members_result = await db.execute(select(ChatMember).where(ChatMember.room_id == room_id))
+    room_members = members_result.scalars().all()
+    await _send_chat_notifications(
+        room_id=room_id,
+        sender_id=current_user.id,
+        sender_username=current_user.username,
+        members=room_members,
+    )
+
+    response = ChatMessageResponse.model_validate(message)
+    await manager.broadcast(room_id, response.model_dump(mode="json"))
+    return response
+
+
+# ── 9. WebSocket 실시간 메시지 전송
 @router.websocket("/ws/{room_id}")
 async def websocket_endpoint(
     room_id: int,
@@ -276,7 +351,8 @@ async def websocket_endpoint(
         sender = sender_result.scalar_one_or_none()
         sender_username = sender.username if sender else str(user_id)
 
-    manager.add(room_id, websocket)
+    manager.add(room_id, user_id, websocket)
+    await manager.broadcast_presence(room_id)
     try:
         while True:
             text = await websocket.receive_text()
@@ -285,6 +361,7 @@ async def websocket_endpoint(
                 msg = ChatMessage(room_id=room_id, sender_id=user_id, content=text)
                 db.add(msg)
                 await db.commit()
+                await db.refresh(msg)
 
                 # 같은 방 멤버들에게 알림 전송 (발신자 제외)
                 members_result = await db.execute(
@@ -300,9 +377,13 @@ async def websocket_endpoint(
                 members=room_members,
             )
 
-            await manager.broadcast(room_id, f"{user_id}: {text}")
+            response = ChatMessageResponse.model_validate(msg)
+            await manager.broadcast(room_id, response.model_dump(mode="json"))
     except WebSocketDisconnect:
-        manager.disconnect(room_id, websocket)
+        pass
+    finally:
+        manager.disconnect(room_id, user_id, websocket)
+        await manager.broadcast_presence(room_id)
 
 
 async def _send_chat_notifications(

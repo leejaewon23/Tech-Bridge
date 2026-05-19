@@ -108,7 +108,29 @@
                      {{ getRoomInitial(activeRoom) }}
                   </div>
                   <div class="message-content">
-                    <div class="bubble">
+                    <div v-if="msg.message_type === 'image'" class="bubble attachment-bubble image-message">
+                      <a :href="getFileUrl(msg.file_url)" target="_blank" rel="noopener">
+                        <img :src="getFileUrl(msg.file_url)" :alt="msg.file_name || '첨부 이미지'" />
+                      </a>
+                      <span class="attachment-name">{{ msg.file_name }}</span>
+                    </div>
+                    <a
+                      v-else-if="msg.message_type === 'file'"
+                      class="bubble attachment-bubble file-message"
+                      :href="getFileUrl(msg.file_url)"
+                      target="_blank"
+                      rel="noopener"
+                    >
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <path d="M14 2v6h6" />
+                      </svg>
+                      <span>
+                        <strong>{{ msg.file_name || msg.content }}</strong>
+                        <small>{{ formatFileSize(msg.file_size) }}</small>
+                      </span>
+                    </a>
+                    <div v-else class="bubble">
                       <p>{{ msg.content }}</p>
                     </div>
                     <time class="msg-time">{{ formatMsgTime(msg.created_at) }}</time>
@@ -120,16 +142,30 @@
 
           <footer class="chat-input-area">
             <div class="input-shell">
-              <button class="attach-btn">
+              <button
+                type="button"
+                class="attach-btn"
+                :disabled="uploadingAttachment"
+                @click="openAttachmentPicker"
+              >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                 </svg>
               </button>
+              <input
+                ref="attachmentInputRef"
+                class="attachment-input"
+                type="file"
+                accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip"
+                @change="handleAttachmentSelected"
+              />
               <textarea 
                 v-model="newMessage" 
                 placeholder="메시지를 입력하세요..." 
                 rows="1"
-                @keydown.enter.prevent="sendMessage"
+                @keydown.enter="handleMessageKeydown"
+                @compositionstart="isComposingMessage = true"
+                @compositionend="isComposingMessage = false"
                 ref="inputRef"
               ></textarea>
               <button 
@@ -164,10 +200,12 @@
 
 <script setup>
 import { ref, computed, onMounted, onUnmounted, nextTick, watch } from 'vue'
+import { useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/api/axios'
 
 const authStore = useAuthStore()
+const route = useRoute()
 const currentUserId = computed(() => authStore.user?.id)
 
 // 상태 관리
@@ -178,11 +216,15 @@ const newMessage = ref('')
 const roomSearchQuery = ref('')
 const loadingRooms = ref(false)
 const loadingMessages = ref(false)
+const isComposingMessage = ref(false)
+const uploadingAttachment = ref(false)
+const onlineUserIds = ref([])
 const isMobile = ref(window.innerWidth <= 768)
 
 // DOM 참조
 const messageContainer = ref(null)
 const inputRef = ref(null)
+const attachmentInputRef = ref(null)
 const ws = ref(null)
 
 // 계산된 속성
@@ -206,6 +248,17 @@ const fetchRooms = async () => {
   }
 }
 
+const getRouteRoomId = () => {
+  const rawRoomId = route.query.room || route.params.roomId
+  const initialRoomId = Number(rawRoomId)
+  return Number.isInteger(initialRoomId) && initialRoomId > 0 ? initialRoomId : null
+}
+
+const selectRouteRoom = async () => {
+  const initialRoomId = getRouteRoomId()
+  if (initialRoomId) await selectRoom(initialRoomId)
+}
+
 const selectRoom = async (roomId) => {
   if (activeRoomId.value === roomId) return
   
@@ -214,6 +267,7 @@ const selectRoom = async (roomId) => {
   }
   
   activeRoomId.value = roomId
+  onlineUserIds.value = []
   loadingMessages.value = true
   
   try {
@@ -247,6 +301,10 @@ const connectWebSocket = (roomId) => {
     try {
         // 백엔드에서 JSON으로 보낼 경우를 대비
         const data = JSON.parse(event.data)
+        if (data.event === 'presence') {
+          onlineUserIds.value = data.online_user_ids
+          return
+        }
         messages.value.push(data)
     } catch {
         // 문자열일 경우 임시 처리
@@ -259,6 +317,7 @@ const connectWebSocket = (roomId) => {
             id: Date.now(),
             sender_id: senderId,
             content: text,
+            message_type: 'text',
             created_at: new Date().toISOString()
         })
     }
@@ -281,11 +340,67 @@ const sendMessage = () => {
   }
 }
 
+const handleMessageKeydown = (event) => {
+  if (event.isComposing || isComposingMessage.value || event.keyCode === 229) return
+  event.preventDefault()
+  sendMessage()
+}
+
+const openAttachmentPicker = () => {
+  if (uploadingAttachment.value || !activeRoomId.value) return
+  attachmentInputRef.value?.click()
+}
+
+const handleAttachmentSelected = async (event) => {
+  const file = event.target.files?.[0]
+  event.target.value = ''
+  if (!file || !activeRoomId.value) return
+
+  const maxBytes = 10 * 1024 * 1024
+  if (file.size > maxBytes) {
+    alert('첨부파일은 10MB 이하만 업로드할 수 있습니다.')
+    return
+  }
+
+  const formData = new FormData()
+  formData.append('file', file)
+  uploadingAttachment.value = true
+
+  try {
+    const res = await api.post(`/chat/rooms/${activeRoomId.value}/attachments`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    if (ws.value?.readyState !== WebSocket.OPEN) {
+      messages.value.push(res.data)
+      await nextTick()
+      scrollToBottom()
+    }
+  } catch (err) {
+    console.error('Attachment upload failed:', err)
+    alert(err.response?.data?.detail || '첨부파일 전송에 실패했습니다.')
+  } finally {
+    uploadingAttachment.value = false
+  }
+}
+
 // 유틸리티
 const scrollToBottom = () => {
   if (messageContainer.value) {
     messageContainer.value.scrollTop = messageContainer.value.scrollHeight
   }
+}
+
+const getFileUrl = (fileUrl) => {
+  if (!fileUrl) return '#'
+  if (/^https?:\/\//.test(fileUrl)) return fileUrl
+  return `http://127.0.0.1:8000${fileUrl}`
+}
+
+const formatFileSize = (size) => {
+  if (!size) return ''
+  if (size < 1024) return `${size}B`
+  if (size < 1024 * 1024) return `${Math.round(size / 1024)}KB`
+  return `${(size / 1024 / 1024).toFixed(1)}MB`
 }
 
 const getRoomName = (room) => {
@@ -340,7 +455,10 @@ const shouldShowDate = (msg, idx) => {
 }
 
 const hasUnread = (room) => room.unread_count > 0
-const isOnline = (room) => false // 필요 시 백엔드 하트비트 연동
+const isOnline = (room) => {
+  const otherMember = room?.members?.find(m => m.user_id !== currentUserId.value)
+  return onlineUserIds.value.includes(otherMember?.user_id)
+}
 
 const focusSearch = () => {
   // 새 대화는 게시글의 '메시지 보내기' 버튼을 통하는 것이 현재 주요 플로우임을 안내
@@ -352,8 +470,9 @@ const handleResize = () => {
   isMobile.value = window.innerWidth <= 768
 }
 
-onMounted(() => {
-  fetchRooms()
+onMounted(async () => {
+  await fetchRooms()
+  await selectRouteRoom()
   window.addEventListener('resize', handleResize)
 })
 
@@ -368,6 +487,13 @@ watch(newMessage, () => {
   inputRef.value.style.height = 'auto'
   inputRef.value.style.height = inputRef.value.scrollHeight + 'px'
 })
+
+watch(
+  () => [route.query.room, route.params.roomId],
+  async () => {
+    await selectRouteRoom()
+  },
+)
 </script>
 
 <style scoped>
@@ -644,6 +770,61 @@ watch(newMessage, () => {
   position: relative;
 }
 
+.attachment-bubble {
+  display: flex;
+  gap: 10px;
+  text-decoration: none;
+}
+
+.image-message {
+  flex-direction: column;
+  padding: 8px;
+  max-width: 280px;
+}
+
+.image-message img {
+  display: block;
+  width: 100%;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+
+.attachment-name {
+  padding: 0 4px 2px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.file-message {
+  align-items: center;
+  min-width: 220px;
+  max-width: 320px;
+}
+
+.file-message svg {
+  flex-shrink: 0;
+}
+
+.file-message span {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.file-message strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9rem;
+}
+
+.file-message small {
+  opacity: 0.72;
+  font-size: 0.75rem;
+}
+
 .mine .bubble {
   background: #312821;
   color: white;
@@ -707,7 +888,9 @@ watch(newMessage, () => {
 }
 
 .attach-btn { background: transparent; color: #a68b6a; }
-.attach-btn:hover { background: #eee; }
+.attach-btn:hover:not(:disabled) { background: #eee; }
+.attach-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.attachment-input { display: none; }
 
 .send-btn {
   background: #312821;

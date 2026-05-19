@@ -6,9 +6,11 @@ import { notificationApi } from '@/api/NotificationApi'
 export const useNotificationStore = defineStore('notification', () => {
     // ── state
     const notifications = ref([])   // 알림 목록 (백엔드 반환 shape 그대로)
+    const popupNotifications = ref([])
     const loading = ref(false)
     const wsConnected = ref(false)
     let _ws = null       // WebSocket 인스턴스 (내부용)
+    let _connectedToken = null
 
     // ── getters
     const unreadCount = computed(() => notifications.value.filter((n) => !n.is_read).length)
@@ -51,12 +53,15 @@ export const useNotificationStore = defineStore('notification', () => {
     // ── WebSocket: 연결
     // token: localStorage 등에서 꺼낸 access token 문자열
     function connectWs(token) {
-        if (_ws) return   // 이미 연결됨
+        if (!token) return
+        if (_ws && _connectedToken === token) return
+        if (_ws && _connectedToken !== token) disconnectWs()
 
         const protocol = location.protocol === 'https:' ? 'wss' : 'ws'
-        const url = `${protocol}://${location.host}/notifications/ws?token=${token}`
+        const url = `${protocol}://127.0.0.1:8000/notifications/ws?token=${token}`
 
         _ws = new WebSocket(url)
+        _connectedToken = token
 
         _ws.onopen = () => {
             wsConnected.value = true
@@ -68,6 +73,7 @@ export const useNotificationStore = defineStore('notification', () => {
                 const notif = JSON.parse(event.data)
                 // 서버가 push한 알림을 목록 맨 앞에 추가
                 notifications.value.unshift(notif)
+                if (notif.type === 'chat') showPopup(notif)
             } catch {
                 // ping/pong 텍스트 무시
             }
@@ -76,6 +82,7 @@ export const useNotificationStore = defineStore('notification', () => {
         _ws.onclose = () => {
             wsConnected.value = false
             _ws = null
+            _connectedToken = null
             console.info('[notification ws] 연결 종료')
         }
 
@@ -84,15 +91,28 @@ export const useNotificationStore = defineStore('notification', () => {
         }
     }
 
+    function showPopup(notification) {
+        popupNotifications.value.unshift(notification)
+        window.setTimeout(() => dismissPopup(notification.id), 5000)
+    }
+
+    function dismissPopup(id) {
+        popupNotifications.value = popupNotifications.value.filter((n) => n.id !== id)
+    }
+
     // ── WebSocket: 연결 해제 (로그아웃 시 호출)
     function disconnectWs() {
         _ws?.close()
         _ws = null
+        _connectedToken = null
         wsConnected.value = false
+        notifications.value = []
+        popupNotifications.value = []
     }
 
     return {
         notifications,
+        popupNotifications,
         loading,
         wsConnected,
         unreadCount,
@@ -102,5 +122,6 @@ export const useNotificationStore = defineStore('notification', () => {
         markAllAsRead,
         connectWs,
         disconnectWs,
+        dismissPopup,
     }
 })

@@ -30,3 +30,17 @@ async def init_db():
         for column, column_type in missing_column_types.items():
             if column not in existing_columns:
                 await conn.execute(text(f"ALTER TABLE scraps ADD COLUMN {column} {column_type}"))
+
+        chat_message_columns = await conn.run_sync(
+            lambda sync_conn: {column["name"] for column in inspect(sync_conn).get_columns("chat_messages")}
+        )
+        missing_chat_message_column_types = {
+            "message_type": "VARCHAR(20) NOT NULL DEFAULT 'text'",
+            "file_url": "VARCHAR(500)",
+            "file_name": "VARCHAR(255)",
+            "file_size": "INTEGER",
+            "file_content_type": "VARCHAR(100)",
+        }
+        for column, column_type in missing_chat_message_column_types.items():
+            if column not in chat_message_columns:
+                await conn.execute(text(f"ALTER TABLE chat_messages ADD COLUMN {column} {column_type}"))

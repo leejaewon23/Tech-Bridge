@@ -47,6 +47,11 @@ class ChatMessageResponse(BaseModel):
     room_id: int
     sender_id: Optional[int]
     content: str
+    message_type: str = "text"
+    file_url: Optional[str] = None
+    file_name: Optional[str] = None
+    file_size: Optional[int] = None
+    file_content_type: Optional[str] = None
     is_read: bool
     created_at: datetime
 
