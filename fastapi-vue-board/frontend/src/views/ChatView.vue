@@ -211,7 +211,7 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                   <path d="M22 2 11 13" /><path d="m22 2-7 20-4-9-9-4 20-7z" />
                 </svg>
-              </div>
+              </button>
             </div>
             <h2>내 메시지</h2>
             <p>동료 개발자와 대화를 시작해보세요</p>
