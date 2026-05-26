@@ -15,7 +15,7 @@ from app.schemas.user import (
     FindIdRequest, FindPasswordRequest, ResetPasswordRequest,
     UpdateProfileRequest, ChangePasswordRequest, DeleteAccountRequest)
 from app.models.post import Post
-from app.models.interaction import PostLike, PostRecommend
+from app.models.interaction import PostLike
 from app.schemas.user import ActivityResponse
 from app.schemas.post import PostResponse
 from app.models.comment import Comment
@@ -324,7 +324,7 @@ async def get_activity(
 
     return {"posts": posts, "comments": comments}
 
-# ── 16. 추천 목록 조회
+# ── 16. 좋아요 목록 조회
 @router.get("/likes", response_model=list[PostResponse])
 async def get_likes(
     current_user: User = Depends(get_current_user),
@@ -332,8 +332,8 @@ async def get_likes(
 ):
     result = await db.execute(
         select(Post)
-        .join(PostRecommend, Post.id == PostRecommend.post_id)
-        .where(PostRecommend.user_id == current_user.id)
-        .order_by(PostRecommend.created_at.desc())
+        .join(PostLike, Post.id == PostLike.post_id)
+        .where(PostLike.user_id == current_user.id)
+        .order_by(PostLike.created_at.desc())
     )
     return result.scalars().all()

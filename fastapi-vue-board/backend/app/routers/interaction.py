@@ -6,6 +6,7 @@ from sqlalchemy import func
 from app.database import get_db
 from app.models.interaction import PostLike, PostBookmark
 from app.models.post import Post
+from app.schemas.post import PostResponse
 from app.models.user import User
 from app.dependencies import get_current_user, get_optional_current_user
 from app.routers.notification import create_notification
@@ -114,3 +115,18 @@ async def remove_bookmark(post_id: int, user_id: int, db: AsyncSession = Depends
     await db.delete(bookmark)
     await db.commit()
     return {"message": "북마크가 취소되었습니다."}
+
+
+# 북마크 목록 조회
+@router.get("/bookmarks", response_model=list[PostResponse])
+async def get_bookmarks(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Post)
+        .join(PostBookmark, Post.id == PostBookmark.post_id)
+        .where(PostBookmark.user_id == current_user.id)
+        .order_by(PostBookmark.created_at.desc())
+    )
+    return result.scalars().all()
