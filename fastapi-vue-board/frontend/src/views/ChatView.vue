@@ -1,14 +1,13 @@
 <template>
   <div class="chat-page-container">
     <div class="chat-shell">
-      <!-- ── 좌측: 채팅방 목록 ── -->
       <aside class="rooms-sidebar" :class="{ 'mobile-hidden': activeRoomId && isMobile }">
         <div class="sidebar-header">
           <div class="header-title-row">
             <div class="header-dot"></div>
             <h2>메시지</h2>
           </div>
-          <button class="icon-btn-ghost" title="새 채팅">
+          <button class="icon-btn-ghost" title="새 채팅" @click="focusSearch">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
               <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
@@ -28,9 +27,14 @@
 
         <div class="section-label">최근 대화</div>
 
-        <transition-group name="room-list" tag="div" class="rooms-list" v-if="rooms.length > 0">
-          <div v-for="room in filteredRooms" :key="room.id" class="room-item"
-            :class="{ 'active': activeRoomId === room.id, 'unread': hasUnread(room) }" @click="selectRoom(room.id)">
+        <transition-group v-if="rooms.length > 0" name="room-list" tag="div" class="rooms-list">
+          <div
+            v-for="room in filteredRooms"
+            :key="room.id"
+            class="room-item"
+            :class="{ active: activeRoomId === room.id, unread: hasUnread(room) }"
+            @click="selectRoom(room.id)"
+          >
             <div class="room-avatar">
               <div class="avatar-circle" :style="{ background: getAvatarColor(room) }">
                 {{ getRoomInitial(room) }}
@@ -65,7 +69,6 @@
         </div>
       </aside>
 
-      <!-- ── 우측: 채팅창 ── -->
       <main class="chat-window" :class="{ 'mobile-hidden': !activeRoomId && isMobile }">
         <template v-if="activeRoomId">
           <header class="chat-header">
@@ -86,7 +89,9 @@
             <div class="header-actions">
               <button class="icon-btn-small">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <circle cx="12" cy="12" r="1" /><circle cx="12" cy="5" r="1" /><circle cx="12" cy="19" r="1" />
+                  <circle cx="12" cy="12" r="1" />
+                  <circle cx="12" cy="5" r="1" />
+                  <circle cx="12" cy="19" r="1" />
                 </svg>
               </button>
             </div>
@@ -96,16 +101,21 @@
             <div v-if="loadingMessages" class="messages-state">
               <div class="loader-spinner"></div>
             </div>
-            
-            <template v-else>
-              <div v-for="(msg, idx) in messages" :key="msg.id" class="message-row" :class="{ 'mine': msg.sender_id === currentUserId }">
+
+            <transition-group v-else name="msg" tag="div" class="messages-inner">
+              <div
+                v-for="(msg, idx) in messages"
+                :key="msg.id"
+                class="message-row"
+                :class="{ mine: msg.sender_id === currentUserId }"
+              >
                 <div v-if="shouldShowDate(msg, idx)" class="date-divider">
                   <span>{{ formatDateDivider(msg.created_at) }}</span>
                 </div>
-                
+
                 <div class="message-bubble-wrap">
                   <div v-if="msg.sender_id !== currentUserId" class="msg-avatar">
-                     {{ getRoomInitial(activeRoom) }}
+                    {{ getRoomInitial(activeRoom) }}
                   </div>
                   <div class="message-content">
                     <div v-if="msg.message_type === 'image'" class="bubble attachment-bubble image-message">
@@ -133,47 +143,12 @@
                     <div v-else class="bubble">
                       <p>{{ msg.content }}</p>
                     </div>
+                    <time class="msg-time">{{ formatMsgTime(msg.created_at) }}</time>
                   </div>
                 </div>
-                <div class="header-actions">
-                  <button class="icon-btn-ghost">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <circle cx="12" cy="5" r="1.2" fill="currentColor" />
-                      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
-                      <circle cx="12" cy="19" r="1.2" fill="currentColor" />
-                    </svg>
-                  </button>
-                </div>
-              </header>
-
-              <div class="messages-area" ref="messageContainer">
-                <div v-if="loadingMessages" class="messages-state">
-                  <div class="loader-spinner"></div>
-                </div>
-
-                <template v-else>
-                  <transition-group name="msg" tag="div" class="messages-inner">
-                    <div v-for="(msg, idx) in messages" :key="msg.id" class="message-row"
-                      :class="{ 'mine': msg.sender_id === currentUserId }">
-                      <div v-if="shouldShowDate(msg, idx)" class="date-divider">
-                        <span>{{ formatDateDivider(msg.created_at) }}</span>
-                      </div>
-
-                      <div class="message-bubble-wrap">
-                        <div v-if="msg.sender_id !== currentUserId" class="msg-avatar">
-                          {{ getRoomInitial(activeRoom) }}
-                        </div>
-                        <div class="message-content">
-                          <div class="bubble">
-                            <p>{{ msg.content }}</p>
-                          </div>
-                          <time class="msg-time">{{ formatMsgTime(msg.created_at) }}</time>
-                        </div>
-                      </div>
-                    </div>
-                  </transition-group>
-                </template>
               </div>
+            </transition-group>
+          </div>
 
           <footer class="chat-input-area">
             <div class="input-shell">
@@ -194,24 +169,35 @@
                 accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip"
                 @change="handleAttachmentSelected"
               />
-              <textarea 
-                v-model="newMessage" 
-                placeholder="메시지를 입력하세요..." 
+              <textarea
+                ref="inputRef"
+                v-model="newMessage"
+                placeholder="메시지를 입력하세요..."
                 rows="1"
                 @keydown.enter="handleMessageKeydown"
                 @compositionstart="isComposingMessage = true"
                 @compositionend="isComposingMessage = false"
-                ref="inputRef"
               ></textarea>
-              <button 
-                class="send-btn" 
-                :disabled="!newMessage.trim()" 
+              <button
+                class="send-btn"
+                :disabled="!newMessage.trim()"
                 @click="sendMessage"
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
-                  <path d="M22 2 11 13" /><path d="m22 2-7 20-4-9-9-4 20-7z" />
+                  <path d="M22 2 11 13" />
+                  <path d="m22 2-7 20-4-9-9-4 20-7z" />
                 </svg>
               </button>
+            </div>
+          </footer>
+        </template>
+
+        <transition v-else name="fade">
+          <div class="empty-chat-state">
+            <div class="empty-illustration">
+              <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                <path d="M21 15a2 2 0 0 1-2 2H8l-5 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+              </svg>
             </div>
             <h2>내 메시지</h2>
             <p>동료 개발자와 대화를 시작해보세요</p>
