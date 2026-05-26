@@ -28,13 +28,8 @@
         <div class="section-label">최근 대화</div>
 
         <transition-group v-if="rooms.length > 0" name="room-list" tag="div" class="rooms-list">
-          <div
-            v-for="room in filteredRooms"
-            :key="room.id"
-            class="room-item"
-            :class="{ active: activeRoomId === room.id, unread: hasUnread(room) }"
-            @click="selectRoom(room.id)"
-          >
+          <div v-for="room in filteredRooms" :key="room.id" class="room-item"
+            :class="{ active: activeRoomId === room.id, unread: hasUnread(room) }" @click="selectRoom(room.id)">
             <div class="room-avatar">
               <div class="avatar-circle" :style="{ background: getAvatarColor(room) }">
                 {{ getRoomInitial(room) }}
@@ -103,12 +98,8 @@
             </div>
 
             <transition-group v-else name="msg" tag="div" class="messages-inner">
-              <div
-                v-for="(msg, idx) in messages"
-                :key="msg.id"
-                class="message-row"
-                :class="{ mine: msg.sender_id === currentUserId }"
-              >
+              <div v-for="(msg, idx) in messages" :key="msg.id" class="message-row"
+                :class="{ mine: msg.sender_id === currentUserId }">
                 <div v-if="shouldShowDate(msg, idx)" class="date-divider">
                   <span>{{ formatDateDivider(msg.created_at) }}</span>
                 </div>
@@ -124,14 +115,10 @@
                       </a>
                       <span class="attachment-name">{{ msg.file_name }}</span>
                     </div>
-                    <a
-                      v-else-if="msg.message_type === 'file'"
-                      class="bubble attachment-bubble file-message"
-                      :href="getFileUrl(msg.file_url)"
-                      target="_blank"
-                      rel="noopener"
-                    >
-                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                    <a v-else-if="msg.message_type === 'file'" class="bubble attachment-bubble file-message"
+                      :href="getFileUrl(msg.file_url)" target="_blank" rel="noopener">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="1.8">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
                         <path d="M14 2v6h6" />
                       </svg>
@@ -152,37 +139,19 @@
 
           <footer class="chat-input-area">
             <div class="input-shell">
-              <button
-                type="button"
-                class="attach-btn"
-                :disabled="uploadingAttachment"
-                @click="openAttachmentPicker"
-              >
+              <button type="button" class="attach-btn" :disabled="uploadingAttachment" @click="openAttachmentPicker">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
+                  <path
+                    d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48" />
                 </svg>
               </button>
-              <input
-                ref="attachmentInputRef"
-                class="attachment-input"
-                type="file"
+              <input ref="attachmentInputRef" class="attachment-input" type="file"
                 accept=".jpg,.jpeg,.png,.gif,.webp,.pdf,.txt,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.zip"
-                @change="handleAttachmentSelected"
-              />
-              <textarea
-                ref="inputRef"
-                v-model="newMessage"
-                placeholder="메시지를 입력하세요..."
-                rows="1"
-                @keydown.enter="handleMessageKeydown"
-                @compositionstart="isComposingMessage = true"
-                @compositionend="isComposingMessage = false"
-              ></textarea>
-              <button
-                class="send-btn"
-                :disabled="!newMessage.trim()"
-                @click="sendMessage"
-              >
+                @change="handleAttachmentSelected" />
+              <textarea ref="inputRef" v-model="newMessage" placeholder="메시지를 입력하세요..." rows="1"
+                @keydown.enter="handleMessageKeydown" @compositionstart="isComposingMessage = true"
+                @compositionend="isComposingMessage = false"></textarea>
+              <button class="send-btn" :disabled="!newMessage.trim()" @click="sendMessage">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                   <path d="M22 2 11 13" />
                   <path d="m22 2-7 20-4-9-9-4 20-7z" />
@@ -300,27 +269,27 @@ const connectWebSocket = (roomId) => {
 
   ws.value.onmessage = (event) => {
     try {
-        // 백엔드에서 JSON으로 보낼 경우를 대비
-        const data = JSON.parse(event.data)
-        if (data.event === 'presence') {
-          onlineUserIds.value = data.online_user_ids
-          return
-        }
-        messages.value.push(data)
+      // 백엔드에서 JSON으로 보낼 경우를 대비
+      const data = JSON.parse(event.data)
+      if (data.event === 'presence') {
+        onlineUserIds.value = data.online_user_ids
+        return
+      }
+      messages.value.push(data)
     } catch {
-        // 문자열일 경우 임시 처리
-        const raw = event.data
-        const colonIdx = raw.indexOf(':')
-        const senderId = parseInt(raw.substring(0, colonIdx))
-        const text = raw.substring(colonIdx + 2)
-        
-        messages.value.push({
-            id: Date.now(),
-            sender_id: senderId,
-            content: text,
-            message_type: 'text',
-            created_at: new Date().toISOString()
-        })
+      // 문자열일 경우 임시 처리
+      const raw = event.data
+      const colonIdx = raw.indexOf(':')
+      const senderId = parseInt(raw.substring(0, colonIdx))
+      const text = raw.substring(colonIdx + 2)
+
+      messages.value.push({
+        id: Date.now(),
+        sender_id: senderId,
+        content: text,
+        message_type: 'text',
+        created_at: new Date().toISOString()
+      })
     }
     nextTick(scrollToBottom)
   }
@@ -850,6 +819,32 @@ watch(
   gap: 12px;
 }
 
+/* 채팅 헤더 우측 더보기 버튼 */
+.icon-btn-small {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+
+.icon-btn-small:hover {
+  background: var(--color-hover);
+  color: var(--color-text-main);
+  transform: scale(1.08);
+}
+
+.icon-btn-small:active {
+  background: var(--color-active);
+  transform: scale(0.95);
+}
+
 .user-meta h3 {
   font-size: 0.98rem;
   font-weight: 800;
@@ -949,7 +944,7 @@ watch(
   display: flex;
   gap: 9px;
   max-width: 72%;
-  align-items: flex-end;
+  align-items: flex-start;
 }
 
 .mine .message-bubble-wrap {
@@ -1124,10 +1119,23 @@ watch(
   margin-bottom: 2px;
 }
 
-.attach-btn { background: transparent; color: #a68b6a; }
-.attach-btn:hover:not(:disabled) { background: #eee; }
-.attach-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.attachment-input { display: none; }
+.attach-btn {
+  background: transparent;
+  color: #a68b6a;
+}
+
+.attach-btn:hover:not(:disabled) {
+  background: #eee;
+}
+
+.attach-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.attachment-input {
+  display: none;
+}
 
 .send-btn {
   width: 40px;
