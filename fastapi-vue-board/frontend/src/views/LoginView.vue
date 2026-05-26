@@ -287,7 +287,7 @@ async function handleFindId() {
   }
 }
 
-const resetForm = reactive({ email: '', newPassword: '', confirmPassword: '' })
+const resetForm = reactive({ email: '', newPassword: '', confirmPassword: '' , token: ''})
 const findPwError = ref('')
 const findPwLoading = ref(false)
 const resetError = ref('')
@@ -299,7 +299,8 @@ async function handleFindPassword() {
   findPwLoading.value = true
   findPwError.value = ''
   try {
-    await api.post('/auth/find-password', { email: resetForm.email })
+    const { data } = await api.post('/auth/find-password', { email: resetForm.email })
+    resetForm.token = data.token  // ← 여기서 token 저장
     modal.value = 'resetPassword'
   } catch (err) {
     findPwError.value = err.response?.data?.detail || '해당 이메일을 찾을 수 없습니다'
@@ -321,6 +322,7 @@ async function handleResetPassword() {
     await api.patch('/auth/reset-password', {
       email: resetForm.email,
       new_password: resetForm.newPassword,
+      token: resetForm.token,
     })
     doneMessage.value = '비밀번호가 성공적으로 변경되었습니다'
     modal.value = 'done'
