@@ -4,10 +4,6 @@
       <div class="hero-grid page-shell">
         <div class="hero-copy reveal" style="--index: 0">
           <span class="eyebrow">Developer Career Radar</span>
-          <h1 class="hero-title">
-            개발자 커리어 흐름을
-            <span>한 화면에서 읽는 메인 보드</span>
-          </h1>
           <p class="hero-subtitle">
             채용, 공모전, 커뮤니티 글이 따로 흩어지지 않도록 지금 중요한 정보만 압축해 보여줍니다.
             급하게 찾는 순간에도 바로 행동으로 이어질 수 있게 구성했습니다.
@@ -25,6 +21,8 @@
                 placeholder="채용 공고, 공모전, 게시글을 검색해보세요"
                 class="search-input"
                 @keyup.enter="handleSearch"
+                @focus="handleSearchFocus"
+                @blur="handleSearchBlur"
               />
               <button class="search-btn" @click="handleSearch">
                 지금 찾기
@@ -36,18 +34,19 @@
                 </span>
               </button>
             </div>
-          </div>
 
-          <div class="popular-searches">
-            <span class="popular-label">바로 탐색하기</span>
-            <button
-              v-for="tag in popularTags"
-              :key="tag"
-              class="popular-tag"
-              @click="searchQuery = tag"
-            >
-              {{ tag }}
-            </button>
+            <div v-if="searchSuggestionsOpen" class="search-suggestions">
+              <span class="suggestion-label">연관 검색어</span>
+              <button
+                v-for="tag in suggestedTags"
+                :key="tag"
+                type="button"
+                class="suggestion-chip"
+                @mousedown.prevent="selectSuggestion(tag)"
+              >
+                {{ tag }}
+              </button>
+            </div>
           </div>
 
           <div class="hero-actions">
@@ -65,50 +64,25 @@
         </div>
 
         <div class="hero-stack">
-          <article class="double-shell signal-card reveal" style="--index: 1">
-            <div class="double-core signal-core">
-              <div class="signal-header">
-                <div>
-                  <p class="signal-label">오늘의 집중 영역</p>
-                  <h2>백엔드 채용 · AI 공모전 · 인증 구조</h2>
-                </div>
-                <span class="signal-badge">실시간 보드</span>
+          <article class="terminal-card reveal" style="--index: 1">
+            <div class="terminal-bar">
+              <div class="terminal-controls" aria-hidden="true">
+                <span class="terminal-dot red"></span>
+                <span class="terminal-dot yellow"></span>
+                <span class="terminal-dot green"></span>
               </div>
-
-              <div class="signal-list">
-                <div class="signal-item">
-                  <span class="signal-kicker">채용 급상승</span>
-                  <strong>Spring, FastAPI, TypeScript 포지션이 빠르게 늘고 있어요.</strong>
-                  <p>서울과 판교 중심 포지션이 많고, 2~5년차 경력 수요가 두드러집니다.</p>
-                </div>
-                <div class="signal-item">
-                  <span class="signal-kicker">커뮤니티 화제</span>
-                  <strong>JWT 인증과 DB 설계 글의 반응이 가장 활발합니다.</strong>
-                  <p>실무형 구현 팁과 설계 트레이드오프를 찾는 사용자가 많습니다.</p>
-                </div>
-                <div class="signal-item">
-                  <span class="signal-kicker">지금 참여할 만한 공모전</span>
-                  <strong>AI/ML 챌린지와 웹 서비스 빌드 트랙이 마감 임박이에요.</strong>
-                  <p>이번 주 안에 지원할 수 있는 공모전만 추려서 바로 연결합니다.</p>
-                </div>
-              </div>
+              <span class="terminal-title">focus-board.jsx</span>
+            </div>
+            <div class="terminal-code" aria-label="오늘의 집중 영역">
+              <p><span class="code-blue">const</span> <span class="code-green">FocusBoard</span> <span class="code-muted">=</span> <span class="code-white">()</span> <span class="code-muted">=&gt;</span> <span class="code-white">{</span></p>
+              <p class="code-indent"><span class="code-blue">return</span> <span class="code-white">(</span></p>
+              <p class="code-indent-2"><span class="code-muted">&lt;</span><span class="code-green">section</span> <span class="code-orange">title</span><span class="code-muted">=</span><span class="code-string">"오늘의 집중 영역"</span><span class="code-muted">&gt;</span></p>
+              <p class="code-indent-3"><span class="code-muted">&lt;</span><span class="code-green">Signal</span> <span class="code-orange">items</span><span class="code-muted">=</span><span class="code-string">"채용 · 공모전 · 인증"</span> <span class="code-muted">/&gt;</span></p>
+              <p class="code-indent-2"><span class="code-muted">&lt;/</span><span class="code-green">section</span><span class="code-muted">&gt;</span></p>
+              <p class="code-indent"><span class="code-white">)</span></p>
+              <p><span class="code-white">}</span></p>
             </div>
           </article>
-
-          <div class="metric-grid">
-            <article
-              v-for="(metric, index) in heroMetrics"
-              :key="metric.label"
-              class="double-shell metric-card reveal"
-              :style="{ '--index': index + 2 }"
-            >
-              <div class="double-core metric-core">
-                <span class="metric-label">{{ metric.label }}</span>
-                <strong class="metric-value">{{ metric.value }}</strong>
-                <p class="metric-detail">{{ metric.detail }}</p>
-              </div>
-            </article>
-          </div>
         </div>
       </div>
     </section>
@@ -117,17 +91,30 @@
       <div class="section-head reveal" style="--index: 0">
         <div>
           <span class="eyebrow">Curated Feed</span>
-          <h2>지금 바로 확인해야 할 세 가지</h2>
+          <h2>
+            지금 바로 확인해야 할
+            <span class="section-title-accent">세 가지</span>
+          </h2>
         </div>
-        <p>
-          정보량은 많지만 피로감은 줄이도록, 메인 페이지를 탐색용 대시보드처럼 다시 구성했습니다.
-        </p>
+        <div class="section-brief">
+          <p>
+            정보량은 줄이고 판단은 빠르게 할 수 있도록 읽을 글, 지원 공고, 마감 공모전을 한 흐름으로 묶었습니다.
+          </p>
+          <div class="section-summary">
+            <div v-for="summary in feedSummaries" :key="summary.label" class="summary-item">
+              <span class="summary-dot" :style="{ background: summary.color }"></span>
+              <span class="summary-label">{{ summary.label }}</span>
+              <strong>{{ summary.value }}</strong>
+              <small>{{ summary.caption }}</small>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="dashboard-grid">
-
-        <!-- 최근 게시글 -->
-        <article class="double-shell panel panel-posts reveal" style="--index: 1">
+        <div class="dashboard-column dashboard-column-main">
+          <!-- 최근 게시글 -->
+          <article class="double-shell panel panel-posts reveal" style="--index: 1">
           <div class="double-core panel-core">
             <div class="panel-header">
               <div>
@@ -165,10 +152,56 @@
               <div v-if="!recentPosts.length" class="empty-state">게시글을 불러오는 중입니다.</div>
             </div>
           </div>
-        </article>
+          </article>
 
-        <!-- 채용 공고 -->
-        <article class="double-shell panel panel-jobs reveal" style="--index: 2">
+          <!-- 커뮤니티 -->
+          <article class="double-shell panel panel-community reveal" style="--index: 4">
+            <div class="double-core panel-core">
+              <div class="panel-header">
+                <div>
+                  <span class="panel-kicker">Community</span>
+                  <h3>커뮤니티 글</h3>
+                </div>
+                <RouterLink to="/community" class="panel-link">더보기</RouterLink>
+              </div>
+              <div class="community-grid">
+                <article
+                  v-for="post in communityPosts" :key="post.id"
+                  class="item-card community-item clickable"
+                  @click="goToCommunity(post.id)"
+                >
+                  <div class="item-top">
+                    <span class="cat-chip">{{ post.categoryLabel }}</span>
+                    <time class="item-time">{{ post.time }}</time>
+                  </div>
+                  <h4 class="item-title">{{ post.title }}</h4>
+                  <p v-if="post.content" class="item-preview">{{ post.content }}</p>
+                  <div class="item-footer">
+                    <div class="author-row-sm">
+                      <div class="avatar-sm" :style="{ background: post.avatarColor }">{{ post.author[0] }}</div>
+                      <span class="author-name">{{ post.author }}</span>
+                    </div>
+                    <div class="stat-row">
+                      <span class="stat-item">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                        {{ post.like_count || 0 }}
+                      </span>
+                      <span class="stat-item">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                        {{ post.comment_count || 0 }}
+                      </span>
+                    </div>
+                  </div>
+                </article>
+                <div v-if="!communityPosts.length" class="empty-state community-empty">커뮤니티 글을 불러오는 중입니다.</div>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="dashboard-column dashboard-column-side">
+          <!-- 채용 공고 -->
+          <article class="double-shell panel panel-jobs reveal" style="--index: 2">
           <div class="double-core panel-core">
             <div class="panel-header">
               <div>
@@ -204,7 +237,7 @@
               <div v-if="!jobPostings.length" class="empty-state">채용공고를 불러오는 중입니다.</div>
             </div>
           </div>
-        </article>
+          </article>
 
         <!-- 공모전 -->
         <article class="double-shell panel panel-contests reveal" style="--index: 3">
@@ -244,49 +277,7 @@
           </div>
         </article>
 
-        <!-- 커뮤니티 -->
-        <article class="double-shell panel panel-community reveal" style="--index: 4">
-          <div class="double-core panel-core">
-            <div class="panel-header">
-              <div>
-                <span class="panel-kicker">Community</span>
-                <h3>커뮤니티 글</h3>
-              </div>
-              <RouterLink to="/community" class="panel-link">더보기</RouterLink>
-            </div>
-            <div class="community-grid">
-              <article
-                v-for="post in communityPosts" :key="post.id"
-                class="item-card community-item clickable"
-                @click="goToCommunity(post.id)"
-              >
-                <div class="item-top">
-                  <span class="cat-chip">{{ post.categoryLabel }}</span>
-                  <time class="item-time">{{ post.time }}</time>
-                </div>
-                <h4 class="item-title">{{ post.title }}</h4>
-                <p v-if="post.content" class="item-preview">{{ post.content }}</p>
-                <div class="item-footer">
-                  <div class="author-row-sm">
-                    <div class="avatar-sm" :style="{ background: post.avatarColor }">{{ post.author[0] }}</div>
-                    <span class="author-name">{{ post.author }}</span>
-                  </div>
-                  <div class="stat-row">
-                    <span class="stat-item">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
-                      {{ post.like_count || 0 }}
-                    </span>
-                    <span class="stat-item">
-                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
-                      {{ post.comment_count || 0 }}
-                    </span>
-                  </div>
-                </div>
-              </article>
-              <div v-if="!communityPosts.length" class="empty-state community-empty">커뮤니티 글을 불러오는 중입니다.</div>
-            </div>
-          </div>
-        </article>
+        </div>
 
         <aside class="double-shell panel panel-brief reveal" style="--index: 5">
           <div class="double-core panel-core brief-core">
@@ -331,6 +322,7 @@ import api from '@/api/axios'
 
 const router = useRouter()
 const searchQuery = ref('')
+const searchSuggestionsOpen = ref(false)
 
 const popularTags = ['JWT 인증', 'DB 설계', 'React CRUD', '백엔드 채용', 'AI 공모전']
 
@@ -339,11 +331,18 @@ const jobPostings = ref([])
 const contests = ref([])
 const communityPosts = ref([])
 
-const heroMetrics = computed(() => [
-  { label: '오늘 열린 포지션', value: jobPostings.value.length || '0', detail: '백엔드와 프론트엔드 중심으로 빠르게 갱신' },
-  { label: '이번 주 마감 공모전', value: contests.value.length || '0', detail: '마감 임박 공모전만 따로 추려서 확인 가능' },
-  { label: '지금 반응 높은 글', value: recentPosts.value.length || '0', detail: '실무 구현 팁이 많은 게시글이 상단에 노출' },
+const feedSummaries = computed(() => [
+  { label: '읽을 글', value: recentPosts.value.length || '0', caption: '실무 팁', color: '#8b6a50' },
+  { label: '지원 공고', value: jobPostings.value.length || '0', caption: '채용 후보', color: '#2f6f73' },
+  { label: '마감 공모전', value: contests.value.length || '0', caption: '이번 주', color: '#8f5f9a' },
 ])
+
+const suggestedTags = computed(() => {
+  const query = searchQuery.value.trim().toLowerCase()
+  if (!query) return popularTags
+  const matched = popularTags.filter(tag => tag.toLowerCase().includes(query))
+  return matched.length ? matched : popularTags
+})
 
 const quickBriefs = [
   {
@@ -448,8 +447,24 @@ const goToContest = (contest) => {
 
 const handleSearch = () => {
   if (searchQuery.value.trim()) {
+    searchSuggestionsOpen.value = false
     router.push({ path: '/posts', query: { search: searchQuery.value } })
   }
+}
+
+const handleSearchFocus = () => {
+  searchSuggestionsOpen.value = true
+}
+
+const handleSearchBlur = () => {
+  window.setTimeout(() => {
+    searchSuggestionsOpen.value = false
+  }, 120)
+}
+
+const selectSuggestion = (tag) => {
+  searchQuery.value = tag
+  searchSuggestionsOpen.value = false
 }
 
 const handleImgError = (event) => {
@@ -517,18 +532,20 @@ onBeforeUnmount(() => {
 }
 
 .hero-section {
-  padding: 8.5rem 0 3rem;
+  padding: 8rem 0 2.5rem;
 }
 
 .hero-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1.08fr) minmax(320px, 0.92fr);
-  gap: 1.5rem;
-  align-items: start;
+  grid-template-columns: minmax(0, 1.28fr) minmax(280px, 0.72fr);
+  gap: clamp(1rem, 3vw, 2rem);
+  align-items: center;
 }
 
 .hero-copy {
-  padding: 2rem 0 1rem;
+  display: grid;
+  gap: 1.25rem;
+  padding: 1rem 0;
 }
 
 .eyebrow {
@@ -545,35 +562,15 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
 }
 
-.hero-title,
 .section-head h2,
 .panel-header h3,
-.signal-header h2,
 .feed-card h4 {
   text-wrap: balance;
   word-break: keep-all;
 }
 
-.hero-title {
-  max-width: 10ch;
-  margin-top: 1.35rem;
-  font-family: var(--font-display);
-  font-size: clamp(3.4rem, 7vw, 5.8rem);
-  font-weight: 700;
-  line-height: 0.96;
-  letter-spacing: -0.06em;
-  color: var(--color-ink);
-}
-
-.hero-title span {
-  display: block;
-  margin-top: 0.55rem;
-  color: var(--color-accent);
-}
-
 .hero-subtitle {
-  max-width: 37rem;
-  margin-top: 1.4rem;
+  max-width: 58rem;
   color: var(--color-muted);
   font-size: 1.04rem;
   line-height: 1.8;
@@ -599,19 +596,20 @@ onBeforeUnmount(() => {
 }
 
 .search-shell {
-  max-width: 44rem;
-  margin-top: 2rem;
+  position: relative;
+  width: 100%;
+  max-width: none;
 }
 
 .search-box {
   display: flex;
   align-items: center;
-  gap: 0.85rem;
-  padding: 0.75rem;
+  gap: 1rem;
+  min-height: 4.5rem;
+  padding: 0.8rem 0.85rem 0.8rem 1rem;
 }
 
 .search-icon {
-  margin-left: 0.65rem;
   color: var(--color-muted);
   flex-shrink: 0;
 }
@@ -622,7 +620,7 @@ onBeforeUnmount(() => {
   border: 0;
   background: transparent;
   color: var(--color-ink);
-  font-size: 0.98rem;
+  font-size: 1.04rem;
   outline: none;
 }
 
@@ -634,7 +632,6 @@ onBeforeUnmount(() => {
 .primary-cta,
 .secondary-cta,
 .panel-link,
-.popular-tag,
 .feed-card,
 .nav-link,
 .btn-ghost,
@@ -679,7 +676,6 @@ onBeforeUnmount(() => {
 .primary-cta:hover,
 .secondary-cta:hover,
 .panel-link:hover,
-.popular-tag:hover,
 .feed-card:hover {
   transform: translateY(-2px) scale(1.01);
 }
@@ -700,7 +696,7 @@ onBeforeUnmount(() => {
   background: rgba(255, 250, 245, 0.16);
 }
 
-.popular-searches,
+.search-suggestions,
 .hero-actions {
   display: flex;
   align-items: center;
@@ -708,17 +704,27 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
-.popular-searches {
-  margin-top: 1.2rem;
+.search-suggestions {
+  position: absolute;
+  left: 0.8rem;
+  right: 0.8rem;
+  top: calc(100% + 0.55rem);
+  z-index: 20;
+  padding: 0.85rem;
+  border: 1px solid rgba(88, 70, 53, 0.1);
+  border-radius: 1.3rem;
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow: 0 22px 50px -28px rgba(43, 31, 18, 0.34);
+  backdrop-filter: blur(16px);
 }
 
-.popular-label {
+.suggestion-label {
   color: var(--color-muted);
   font-size: 0.9rem;
   font-weight: 500;
 }
 
-.popular-tag {
+.suggestion-chip {
   padding: 0.72rem 1rem;
   border: 1px solid rgba(88, 70, 53, 0.08);
   border-radius: 999px;
@@ -729,8 +735,14 @@ onBeforeUnmount(() => {
   font-weight: 500;
 }
 
+.suggestion-chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(126, 90, 65, 0.18);
+  background: rgba(255, 248, 241, 0.9);
+}
+
 .hero-actions {
-  margin-top: 1.6rem;
+  margin-top: 0.1rem;
 }
 
 .hero-stack {
@@ -738,17 +750,10 @@ onBeforeUnmount(() => {
   gap: 1rem;
 }
 
-.signal-core,
-.metric-core,
 .panel-core {
   padding: 1.35rem;
 }
 
-.signal-card {
-  transform: translateY(1.25rem);
-}
-
-.signal-header,
 .panel-header {
   display: flex;
   align-items: flex-start;
@@ -756,7 +761,6 @@ onBeforeUnmount(() => {
   gap: 1rem;
 }
 
-.signal-label,
 .panel-kicker {
   display: block;
   margin-bottom: 0.45rem;
@@ -767,18 +771,11 @@ onBeforeUnmount(() => {
   text-transform: uppercase;
 }
 
-.signal-header h2,
 .section-head h2 {
   font-family: var(--font-display);
   letter-spacing: -0.04em;
 }
 
-.signal-header h2 {
-  font-size: 1.5rem;
-  line-height: 1.12;
-}
-
-.signal-badge,
 .mini-badge {
   display: inline-flex;
   align-items: center;
@@ -791,7 +788,105 @@ onBeforeUnmount(() => {
   letter-spacing: 0.06em;
 }
 
-.signal-list,
+.terminal-card {
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 1.65rem;
+  background: #1f1e1c;
+  box-shadow: 0 30px 80px -38px rgba(31, 30, 28, 0.5);
+}
+
+.terminal-bar {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 3.15rem;
+  padding: 0 1.25rem;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+  background: #181716;
+}
+
+.terminal-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.terminal-dot {
+  width: 0.78rem;
+  height: 0.78rem;
+  border-radius: 999px;
+}
+
+.terminal-dot.red {
+  background: #f05252;
+}
+
+.terminal-dot.yellow {
+  background: #f7a928;
+}
+
+.terminal-dot.green {
+  background: #65a832;
+}
+
+.terminal-title {
+  color: rgba(248, 242, 232, 0.9);
+  font-family: Georgia, serif;
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.terminal-code {
+  overflow-x: auto;
+  padding: 1.5rem 1.45rem 1.65rem;
+  color: #d9d3ca;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: clamp(0.88rem, 1.5vw, 1.05rem);
+  line-height: 1.85;
+  white-space: nowrap;
+}
+
+.terminal-code p {
+  margin: 0;
+}
+
+.code-indent {
+  padding-left: 1.4rem;
+}
+
+.code-indent-2 {
+  padding-left: 2.8rem;
+}
+
+.code-indent-3 {
+  padding-left: 4.2rem;
+}
+
+.code-blue {
+  color: #2d7edb;
+}
+
+.code-green {
+  color: #55a630;
+}
+
+.code-orange {
+  color: #e89522;
+}
+
+.code-string {
+  color: #d7d1c7;
+}
+
+.code-muted {
+  color: #f0ece5;
+}
+
+.code-white {
+  color: #fffaf2;
+}
+
 .brief-list {
   display: grid;
   gap: 0.95rem;
@@ -1040,23 +1135,6 @@ onBeforeUnmount(() => {
   border-radius: 1rem;
 }
 
-.signal-item {
-  padding: 1rem 1.05rem;
-  border-radius: 1.35rem;
-  background: rgba(255, 255, 255, 0.68);
-  border: 1px solid rgba(94, 76, 60, 0.08);
-}
-
-.signal-kicker {
-  display: inline-block;
-  margin-bottom: 0.45rem;
-  color: var(--color-accent);
-  font-size: 0.75rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-}
-
-.signal-item strong,
 .feed-card h4,
 .brief-item strong {
   display: block;
@@ -1066,11 +1144,9 @@ onBeforeUnmount(() => {
   word-break: keep-all;
 }
 
-.signal-item p,
 .feed-card p,
 .section-head p,
 .brief-item p,
-.metric-detail,
 .detail-row,
 .feed-footer,
 .brand-row p {
@@ -1079,64 +1155,30 @@ onBeforeUnmount(() => {
   word-break: keep-all;
 }
 
-.metric-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 1rem;
-}
-
-.metric-card:nth-child(2) {
-  transform: translateY(2.5rem);
-}
-
-.metric-card:nth-child(3) {
-  transform: translateY(0.8rem);
-}
-
-.metric-core {
-  min-height: 10.4rem;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
-.metric-label {
-  color: var(--color-muted);
-  font-size: 0.82rem;
-  font-weight: 600;
-  letter-spacing: 0.05em;
-}
-
-.metric-value {
-  font-family: var(--font-display);
-  font-size: clamp(2rem, 4vw, 2.8rem);
-  font-weight: 700;
-  letter-spacing: -0.06em;
-  color: var(--color-ink);
-  font-variant-numeric: tabular-nums;
-}
-
-.metric-detail {
-  font-size: 0.92rem;
-}
-
 .dashboard-section {
-  padding-top: 6rem;
+  padding-top: 7rem;
 }
 
 .section-head {
   display: grid;
-  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1fr);
-  gap: 1.5rem;
-  align-items: end;
-  margin-bottom: 1.5rem;
+  grid-template-columns: minmax(0, 0.82fr) minmax(0, 1.18fr);
+  gap: clamp(1.5rem, 4vw, 3rem);
+  align-items: start;
+  margin-bottom: 2.4rem;
+  padding-bottom: 1.6rem;
+  border-bottom: 1px solid rgba(90, 72, 55, 0.08);
 }
 
 .section-head h2 {
-  margin-top: 1rem;
+  margin-top: 1.1rem;
   font-size: clamp(2rem, 4vw, 3.3rem);
   color: var(--color-ink);
-  line-height: 1.02;
+  line-height: 1.08;
+}
+
+.section-title-accent {
+  display: block;
+  color: var(--color-accent);
 }
 
 .section-head p {
@@ -1144,16 +1186,79 @@ onBeforeUnmount(() => {
   font-size: 0.98rem;
 }
 
+.section-brief {
+  display: grid;
+  gap: 1.25rem;
+  padding-top: 0.65rem;
+}
+
+.section-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+.summary-item {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 0.5rem;
+  row-gap: 0.2rem;
+  align-items: center;
+  padding: 0.9rem 0;
+  border-top: 1px solid rgba(90, 72, 55, 0.1);
+}
+
+.summary-dot {
+  width: 0.58rem;
+  height: 0.58rem;
+  border-radius: 999px;
+}
+
+.summary-label {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.summary-item strong {
+  grid-column: 1 / -1;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: 2rem;
+  line-height: 1;
+  letter-spacing: -0.04em;
+}
+
+.summary-item small {
+  grid-column: 1 / -1;
+  color: var(--color-muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
 .dashboard-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
   gap: 1rem;
-  grid-auto-flow: dense;
-  align-items: start;
+  align-items: stretch;
 }
 
-.panel-posts {
-  grid-row: span 2;
+.dashboard-column {
+  display: grid;
+  gap: 1rem;
+  align-content: start;
+}
+
+.dashboard-column-side {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.panel-contests {
+  height: 100%;
+}
+
+.panel-contests .panel-core {
+  height: 100%;
 }
 
 .panel-core {
@@ -1208,6 +1313,10 @@ onBeforeUnmount(() => {
   grid-column: auto;
 }
 
+.panel-brief {
+  grid-column: 1 / -1;
+}
+
 .community-grid {
   display: grid;
   grid-template-columns: 1fr;
@@ -1232,9 +1341,19 @@ onBeforeUnmount(() => {
 }
 
 .brief-core {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 0.42fr);
   gap: 1rem;
+  align-items: stretch;
+}
+
+.brief-core .panel-header {
+  grid-column: 1 / -1;
+}
+
+.brief-list {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 0;
 }
 
 .brief-item {
@@ -1261,7 +1380,10 @@ onBeforeUnmount(() => {
 }
 
 .brief-cta {
-  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-top: 0;
   padding: 1.2rem;
   border-radius: 1.5rem;
   background: linear-gradient(135deg, rgba(52, 43, 35, 0.96), rgba(106, 77, 58, 0.88));
@@ -1310,10 +1432,44 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
   }
 
-  .signal-card,
-  .metric-card:nth-child(2),
-  .metric-card:nth-child(3) {
-    transform: none;
+  .section-head {
+    gap: 1.1rem;
+  }
+
+  .dashboard-column {
+    display: contents;
+  }
+
+  .panel-posts {
+    order: 1;
+  }
+
+  .panel-jobs {
+    order: 2;
+  }
+
+  .panel-contests {
+    order: 3;
+  }
+
+  .panel-community {
+    order: 4;
+  }
+
+  .panel-brief {
+    order: 5;
+  }
+
+  .brief-core {
+    grid-template-columns: 1fr;
+  }
+
+  .brief-core .panel-header {
+    grid-column: auto;
+  }
+
+  .brief-list {
+    grid-template-columns: 1fr;
   }
 
   .panel-posts {
@@ -1326,17 +1482,24 @@ onBeforeUnmount(() => {
     padding-top: 7rem;
   }
 
+  .dashboard-section {
+    padding-top: 5rem;
+  }
+
+  .section-head {
+    margin-bottom: 1.5rem;
+  }
+
+  .section-summary {
+    grid-template-columns: 1fr;
+  }
+
   .page-shell {
     width: min(100% - 24px, 1200px);
   }
 
   .hero-copy {
     padding-top: 0.5rem;
-  }
-
-  .hero-title {
-    max-width: none;
-    font-size: clamp(2.6rem, 14vw, 4rem);
   }
 
   .search-box {
@@ -1354,11 +1517,6 @@ onBeforeUnmount(() => {
     width: 100%;
   }
 
-  .metric-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .signal-header,
   .panel-header,
   .feed-meta {
     flex-direction: column;

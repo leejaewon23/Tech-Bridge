@@ -11,16 +11,80 @@ const desktopCommunitySpansAllColumns = /grid-column\s*:\s*span\s+2/.test(commun
 
 const checks = [
   {
+    name: 'dashboard uses independent columns instead of shared grid rows',
+    pass: /class="dashboard-column dashboard-column-main"/.test(source)
+      && /class="dashboard-column dashboard-column-side"/.test(source),
+  },
+  {
+    name: 'dashboard columns stack cards without row-height gaps',
+    pass: /\.dashboard-column\s*\{[^}]*display\s*:\s*grid[^}]*gap\s*:\s*1rem/s.test(source),
+  },
+  {
+    name: 'posts panel no longer spans synthetic grid rows',
+    pass: !/\.panel-posts\s*\{[^}]*grid-row\s*:\s*span\s+2/s.test(source),
+  },
+  {
     name: 'community panel does not force the brief card onto a new row',
     pass: !desktopCommunitySpansAllColumns,
   },
   {
-    name: 'dashboard grid uses dense placement for bottom-card gap filling',
-    pass: /\.dashboard-grid\s*\{[^}]*grid-auto-flow\s*:\s*dense/s.test(source),
-  },
-  {
     name: 'community card list collapses to one column in its dashboard column',
     pass: /\.community-grid\s*\{[^}]*grid-template-columns\s*:\s*1fr/s.test(source),
+  },
+  {
+    name: 'responsive layout restores single-column card ordering',
+    pass: /@media \(max-width:\s*1024px\)[\s\S]*\.dashboard-column\s*\{[^}]*display\s*:\s*contents/s.test(source)
+      && /@media \(max-width:\s*1024px\)[\s\S]*\.panel-jobs\s*\{[^}]*order\s*:\s*2/s.test(source)
+      && /@media \(max-width:\s*1024px\)[\s\S]*\.panel-community\s*\{[^}]*order\s*:\s*4/s.test(source),
+  },
+  {
+    name: 'brief panel fills the full dashboard width on desktop',
+    pass: /\.panel-brief\s*\{[^}]*grid-column\s*:\s*1\s*\/\s*-1/s.test(source)
+      && /\.brief-core\s*\{[^}]*grid-template-columns\s*:\s*minmax\(0,\s*1fr\)\s*minmax\(280px,\s*0\.42fr\)/s.test(source),
+  },
+  {
+    name: 'contest panel stretches to remove the gap below the side column',
+    pass: /\.dashboard-grid\s*\{[^}]*align-items\s*:\s*stretch/s.test(source)
+      && /\.dashboard-column-side\s*\{[^}]*grid-template-rows\s*:\s*auto\s+minmax\(0,\s*1fr\)/s.test(source)
+      && /\.panel-contests\s*\{[^}]*height\s*:\s*100%/s.test(source),
+  },
+  {
+    name: 'dashboard heading highlights the three focus areas',
+    pass: /class="section-title-accent"/.test(source)
+      && /v-for="summary in feedSummaries"/.test(source)
+      && /\.section-summary\s*\{[^}]*grid-template-columns\s*:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s.test(source),
+  },
+  {
+    name: 'hero removes the main headline and lower metric cards',
+    pass: !/hero-title/.test(source)
+      && !/metric-grid/.test(source)
+      && !/heroMetrics/.test(source),
+  },
+  {
+    name: 'focus card is compact without the three lower signal cards',
+    pass: !/signal-list/.test(source)
+      && !/signal-item/.test(source)
+      && /\.terminal-code\s*\{[^}]*padding\s*:\s*1\.5rem\s+1\.45rem\s+1\.65rem/s.test(source),
+  },
+  {
+    name: 'hero search area expands into the removed headline space',
+    pass: /\.hero-copy\s*\{[^}]*display\s*:\s*grid/s.test(source)
+      && /\.search-shell\s*\{[^}]*max-width\s*:\s*none/s.test(source)
+      && /\.search-box\s*\{[^}]*min-height\s*:\s*4\.5rem/s.test(source),
+  },
+  {
+    name: 'focus area renders as a code terminal card',
+    pass: /class="terminal-card reveal"/.test(source)
+      && /class="terminal-bar"/.test(source)
+      && /class="terminal-code"/.test(source)
+      && /\.terminal-card\s*\{[^}]*background\s*:\s*#1f1e1c/s.test(source),
+  },
+  {
+    name: 'popular keywords appear as search suggestions on focus',
+    pass: /searchSuggestionsOpen/.test(source)
+      && /class="search-suggestions"/.test(source)
+      && /@focus="handleSearchFocus"/.test(source)
+      && /@mousedown\.prevent="selectSuggestion\(tag\)"/.test(source),
   },
 ]
 
