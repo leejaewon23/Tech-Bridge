@@ -30,18 +30,18 @@
           <div class="link-column">
             <h3>고객지원</h3>
             <ul>
-              <li><a href="#">공지사항</a></li>
-              <li><a href="#">FAQ</a></li>
-              <li><a href="#">문의하기</a></li>
-              <li><a href="#">제휴문의</a></li>
+              <li><a href="/notice">공지사항</a></li>
+              <li><a href="/frequently">FAQ</a></li>
+              <li><a href="/contact">문의하기</a></li>
+              <li><a href="/partnership">제휴문의</a></li>
             </ul>
           </div>
           <div class="link-column">
             <h3>회사</h3>
             <ul>
-              <li><a href="#">회사소개</a></li>
-              <li><a href="#">이용약관</a></li>
-              <li><a href="#">개인정보처리방침</a></li>
+              <li><a href="/about">사이트소개</a></li>
+              <li><a href="/terms">이용약관</a></li>
+              <li><a href="/privacy">개인정보처리방침</a></li>
             </ul>
           </div>
         </div>

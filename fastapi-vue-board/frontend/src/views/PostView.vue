@@ -7,7 +7,7 @@
       <button class="write-btn" @click="goToWrite">글쓰기</button>
     </header>
 
-    <div class="filter-wrapper card reveal">
+    <div class="filter-wrapper reveal">
       <div class="search-row">
         <div class="search-box">
           <i class="fas fa-search search-icon"></i>
@@ -35,7 +35,8 @@
     </div>
 
     <div class="post-list">
-      <div v-for="(post, index) in sortedPosts" :key="post.id" class="post-item card" @click="viewPost(post.id)">
+      <div v-for="(post, index) in sortedPosts" :key="post.id" class="post-item card card-hidden"
+        :style="{ '--index': index + 2 }" @click="viewPost(post.id)">
 
         <div class="post-id-section">
           <span class="post-number">{{ post.id }}</span>
@@ -70,6 +71,8 @@
 
 <script>
 import axios from 'axios';
+import { useNotices } from '@/composables/useNotices'; // 경로는 실제 위치에 맞게 수정
+
 
 export default {
   data() {
@@ -79,55 +82,71 @@ export default {
       selectedCategory: '전체',
       currentSort: 'popular',
       categories: ['전체', '백엔드', '프론트엔드', '기획', '디자인', '개발', '질문', '정보', '기타'],
-      posts: [
-        {
-          id: 9999,
-          title: "[공지] 커뮤니티 가이드라인을 확인해주세요.",
-          author_id: "admin",
-          admin_name: "홍길동",
-          job_category: "기획",
-          content: "깨끗한 커뮤니티 문화를 지향합니다.",
-          view_count: 1250,
-          created_at: new Date().toISOString()
-        }
-
-      ]
+      posts: []
     }
   },
-  // PostView.vue 의 computed 부분 수정
-  // PostView.vue 의 computed 부분 수정
   computed: {
     sortedPosts() {
-      // 원본 데이터가 배열인지 확인하고 복사본(list)을 생성합니다. [cite: 10]
       let list = Array.isArray(this.posts) ? [...this.posts] : [];
 
-      // 1. 검색어 필터링 [cite: 11]
+      // 공지글(9999)과 일반글 분리
+      const pinned = list.filter(p => p.id === 9999);
+      let normal = list.filter(p => p.id !== 9999);
+
+      // 1. 검색어 필터링 (일반글에만 적용)
       if (this.searchQuery && this.searchQuery.trim() !== '') {
         const query = this.searchQuery.toLowerCase().trim();
-        list = list.filter(p =>
+        normal = normal.filter(p =>
           (p.title && p.title.toLowerCase().includes(query)) ||
           (p.content && p.content.toLowerCase().includes(query))
         );
       }
 
-      // 2. 카테고리 필터링 (수정된 부분) 
+      // 2. 카테고리 필터링 (일반글에만 적용)
       if (this.selectedCategory && this.selectedCategory !== '전체') {
-        // 'posts'가 아닌 'list'를 필터링하고 다시 'list'에 할당해야 합니다.
-        list = list.filter(post => {
-          return post.job_category === this.selectedCategory;
-        });
+        normal = normal.filter(p => p.job_category === this.selectedCategory);
       }
 
-      // 3. 정렬 로직 [cite: 14, 15]
+      // 3. 정렬 (일반글에만 적용)
       if (this.currentSort === 'popular' || this.currentSort === 'views') {
-        return list.sort((a, b) => (b.view_count || 0) - (a.view_count || 0));
+        normal.sort((a, b) => (b.view_count || 0) - (a.view_count || 0));
+      } else {
+        normal.sort((a, b) => (b.id || 0) - (a.id || 0));
       }
 
-      return list.sort((a, b) => (b.id || 0) - (a.id || 0));
+      // 공지글 항상 맨 위 고정
+      return [...pinned, ...normal];
+    }
+
+  },
+
+  watch: {
+    sortedPosts() {
+      this.$nextTick(() => this.initReveal());
     }
   },
 
-  async created() { await this.fetchPosts(); },
+  async created() {
+    const { notices } = useNotices();
+
+    // id: 2 "게시판 안내 및 주의사항" 가져오기
+    const noticePost = notices.value.find(n => n.id === 2);
+
+    if (noticePost) {
+      this.posts = [{
+        id: 9999,
+        title: '📌 ' + noticePost.title,
+        author_id: 'admin',
+        author_name: '관리자',
+        job_category: '공지',
+        content: noticePost.body.replace(/<[^>]*>/g, '').trim(), // HTML 태그 제거 후 텍스트만
+        view_count: 0,
+        like_count: 0,
+        created_at: new Date(noticePost.date).toISOString()
+      }];
+    }
+    await this.fetchPosts();
+  },
   mounted() { this.initReveal(); },
   methods: {
     async fetchPosts() {
@@ -144,16 +163,30 @@ export default {
     },
     initReveal() {
       const observer = new IntersectionObserver((entries) => {
-        entries.forEach(entry => { if (entry.isIntersecting) entry.target.classList.add("is-visible"); });
+        entries.forEach(entry => {
+          if (entry.isIntersecting) entry.target.classList.add("is-visible");
+        });
       }, { threshold: 0.1 });
-      document.querySelectorAll(".reveal").forEach(el => observer.observe(el));
+      const targets = document.querySelectorAll(".reveal, .card-hidden"); // ← 추가
+
+      if (targets.length === 0) {
+        setTimeout(() => this.initReveal(), 200);
+        return;
+      }
+      targets.forEach(el => observer.observe(el));
     },
     formatDate(dateString) {
       if (!dateString) return '';
       const date = new Date(dateString);
       return `${date.getFullYear()}.${String(date.getMonth() + 1).padStart(2, '0')}.${String(date.getDate()).padStart(2, '0')}`;
     },
-    viewPost(id) { this.$router.push(`/posts/${id}`); },
+    viewPost(id) {
+      if (id === 9999) {
+        this.$router.push('/notice/1'); // useNotices.js의 id: 1 "게시판 안내 및 주의사항"
+        return;
+      }
+      this.$router.push(`/posts/${id}`);
+    },
     goToWrite() {
       // 여기도 'access_token'으로 수정
       const token = localStorage.getItem('access_token');
@@ -175,17 +208,18 @@ export default {
 .post-container {
   max-width: 1440px;
   margin: 0 auto;
-  padding: 0 20px 40px 20px;
-  /* 상단 패딩을 0으로 제거 */
+  padding: 0 40px 40px 40px;
+  /* 좌우 패딩 20px → 40px */
 }
 
 /* 2. 헤더 레이아웃: 위치 고정 및 글쓰기 버튼 우측 배치 */
 .post-header {
-  padding: 60px 100px 20px 35px;
-  /* 채용공고 헤더 높이와 일치화 */
+  padding: 60px 20px 20px 0px;
+  /* 왼쪽 패딩 35px → 0px */
   position: relative;
   text-align: left;
 }
+
 
 .post-header .subtitle {
   color: #a68b6a;
@@ -230,25 +264,16 @@ export default {
 
 /* 필터 바 */
 .filter-wrapper {
-  padding: 25px;
   display: flex;
   flex-direction: column;
   gap: 20px;
-  margin-bottom: 30px;
+  padding: 25px;
+  border-radius: 15px;
+  background: white;
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+  margin-bottom: 20px;
 }
 
-/* 3. 검색창 영역: 배경을 흰색으로 변경 */
-.filter-wrapper.card {
-  background-color: #ffffff !important;
-  /* 배경색 흰색 고정 */
-  border: 1px solid #eee;
-  /* 흰색일 때 구분을 위한 연한 테두리 */
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
-  /* 깔끔한 그림자 */
-  border-radius: 15px;
-  padding: 25px;
-  margin-bottom: 30px;
-}
 
 .search-row {
   display: flex;
@@ -257,23 +282,25 @@ export default {
 }
 
 .search-box {
-  background-color: #f8f9fa;
-  /* 입력창 안쪽은 살짝 회색이어야 흰색 배경에서 잘 보입니다 */
-  border-radius: 10px;
   display: flex;
   align-items: center;
-  padding: 5px 15px;
+  padding: 0;
+  background: none;
+  /* 기존 #f8f9fa 제거 */
 }
 
+
 .search-input {
-  width: 100%;
+  border: none;
+  /* 기존 border: 1px solid #eee 제거 */
+  background: #f2f0ed;
+  /* 기존 #f8f6f3 → #f2f0ed */
   padding: 12px 20px;
-  background: #f8f6f3;
-  border: 1px solid #eee;
   border-radius: 12px;
+  width: 400px;
   outline: none;
-  transition: 0.3s;
 }
+
 
 .sort-options {
   font-size: 14px;
@@ -478,6 +505,27 @@ export default {
   text-align: center;
   padding: 50px;
   color: #a68b6a;
+}
+
+.card-hidden {
+  opacity: 0;
+  transform: translateY(2rem);
+  filter: blur(8px);
+  transition: opacity 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.9s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.card-hidden.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+.card-hidden.is-visible:hover {
+  transform: translateX(10px);
+  /* 기존 post-item hover 효과 유지 */
+  background: #fdfaf7;
 }
 
 @media (max-width: 768px) {

@@ -3,7 +3,7 @@
     <header class="contest-header reveal" style="--index: 0">
       <p class="subtitle">CONTEST & CHALLENGE</p>
       <h1 class="title">🏆 공모전</h1>
-      <h3>IT 공모전과 해커톤에 도전하세요!</h3>
+      <h3>IT 공모전과 해커톤에 도전하세요.</h3>
     </header>
 
     <div class="filter-wrapper card reveal" style="--index: 1">
@@ -114,6 +114,12 @@ export default {
       loadError: '',
       refreshTimer: null,
       refreshIntervalMs: 60000
+    }
+  },
+  watch: {
+    // 카테고리, 검색어, 정렬이 바뀌면 카드가 재렌더링되므로 initReveal 재실행
+    sortedContests() {
+      this.$nextTick(() => this.initReveal());
     }
   },
   computed: {

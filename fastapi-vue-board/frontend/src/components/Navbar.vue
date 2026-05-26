@@ -300,6 +300,10 @@ function onClickOutside(event) {
 onMounted(() => {
   document.addEventListener('click', onClickOutside)
   authStore.fetchMe()
+
+  // ★ 로그인 상태면 WebSocket 연결 (토큰 키 이름은 authStore에 맞게 수정)
+  const token = authStore.Token
+  if (token) notifStore.connectWs(token)
 })
 
 onUnmounted(() => {

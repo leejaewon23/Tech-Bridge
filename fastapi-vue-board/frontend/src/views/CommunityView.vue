@@ -47,6 +47,9 @@
                   <h3 class="cat-name">{{ cat.name }}</h3>
                   <span class="cat-count">{{ getCategoryCount(cat.id) }}개</span>
                 </div>
+                <div class="card-action">
+                  <button class="apply-btn">게시글 보기</button>
+                </div>
               </div>
             </div>
           </section>
@@ -86,6 +89,9 @@
                       <span>💬 {{ post.comment_count }}</span>
                     </div>
                   </div>
+                </div>
+                <div class="card-action">
+                  <button class="apply-btn">게시글 보기</button>
                 </div>
               </div>
             </div>
@@ -262,9 +268,6 @@ export default {
 .community-header .subtitle {
   color: #a68b6a;
   font-weight: 700;
-  font-size: 12px;
-  letter-spacing: 0.3em;
-  text-transform: uppercase;
   margin-bottom: 10px;
 }
 .community-header .title {
@@ -288,6 +291,7 @@ export default {
 /* 검색/필터 바 */
 .filter-wrapper {
   display: flex;
+  flex-direction: row;
   justify-content: space-between;
   align-items: center;
   padding: 20px 32px;
@@ -345,6 +349,25 @@ export default {
 }
 .write-btn:hover { background: #3e2723; transform: translateY(-1px); }
 
+.more-btn {
+  background: none;
+  border: 1.5px solid #d6c4b0;
+  color: #a68b6a;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 6px 16px;
+  border-radius: 20px;
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+
+.more-btn:hover {
+  background: #5d4037;
+  border-color: #5d4037;
+  color: white;
+}
+
 /* 2단 레이아웃 */
 .content-layout {
   display: grid;
@@ -358,6 +381,18 @@ export default {
   font-weight: 800;
   color: #1a1a1a;
   margin-bottom: 20px;
+}
+
+.section-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 20px;
+}
+
+.section-header .section-title {
+  margin-bottom: 0;
+  /* section-header가 margin을 대신 관리 */
 }
 
 /* 카테고리 카드 */

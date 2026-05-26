@@ -14,12 +14,9 @@
           <div class="double-core card-core">
             <div class="avatar-section">
               <div class="avatar-wrapper">
-                <img
-                  v-if="avatarPreview || user?.profile_image"
-                  :src="avatarPreview || `http://localhost:8000/${user.profile_image}`"
-                  alt="프로필 사진"
-                  class="avatar-img"
-                />
+                <img v-if="avatarPreview || user?.profile_image"
+                  :src="avatarPreview || `http://localhost:8000/${user.profile_image}`" alt="프로필 사진"
+                  class="avatar-img" />
                 <div v-else class="avatar-placeholder">
                   {{ user?.username?.[0] ?? '유' }}
                 </div>
@@ -58,17 +55,14 @@
               <form @submit.prevent="handleUpdateProfile" class="settings-form">
                 <div class="form-group">
                   <label>닉네임</label>
-                  <input v-model="profileForm.username" type="text" placeholder="닉네임을 입력하세요" :class="{ error: profileErrors.username }" />
+                  <input v-model="profileForm.username" type="text" placeholder="닉네임을 입력하세요"
+                    :class="{ error: profileErrors.username }" />
                   <span v-if="profileErrors.username" class="error-msg">{{ profileErrors.username }}</span>
                 </div>
                 <div class="form-group">
                   <label>소개</label>
-                  <textarea
-                    v-model="profileForm.bio"
-                    placeholder="간단한 소개를 작성해보세요 (최대 200자)"
-                    maxlength="200"
-                    rows="3"
-                  ></textarea>
+                  <textarea v-model="profileForm.bio" placeholder="간단한 소개를 작성해보세요 (최대 200자)" maxlength="200"
+                    rows="3"></textarea>
                   <span class="char-count">{{ profileForm.bio?.length ?? 0 }} / 200</span>
                 </div>
                 <p v-if="profileSuccess" class="success-msg">{{ profileSuccess }}</p>
@@ -88,13 +82,9 @@
                 <div class="form-group">
                   <label>현재 비밀번호</label>
                   <div class="input-wrapper">
-                    <input
-                      v-model="pwForm.current"
-                      :type="showPw.current ? 'text' : 'password'"
-                      placeholder="현재 비밀번호를 입력하세요"
-                      :class="{ error: pwErrors.current }"
-                      autocomplete="current-password"
-                    />
+                    <input v-model="pwForm.current" :type="showPw.current ? 'text' : 'password'"
+                      placeholder="현재 비밀번호를 입력하세요" :class="{ error: pwErrors.current }"
+                      autocomplete="current-password" />
                     <button type="button" class="toggle-pw" @click="showPw.current = !showPw.current">
                       <EyeIcon :open="showPw.current" />
                     </button>
@@ -104,13 +94,8 @@
                 <div class="form-group">
                   <label>새 비밀번호</label>
                   <div class="input-wrapper">
-                    <input
-                      v-model="pwForm.newPw"
-                      :type="showPw.newPw ? 'text' : 'password'"
-                      placeholder="8자 이상 입력하세요"
-                      :class="{ error: pwErrors.newPw }"
-                      autocomplete="new-password"
-                    />
+                    <input v-model="pwForm.newPw" :type="showPw.newPw ? 'text' : 'password'" placeholder="8자 이상 입력하세요"
+                      :class="{ error: pwErrors.newPw }" autocomplete="new-password" />
                     <button type="button" class="toggle-pw" @click="showPw.newPw = !showPw.newPw">
                       <EyeIcon :open="showPw.newPw" />
                     </button>
@@ -120,13 +105,8 @@
                 <div class="form-group">
                   <label>새 비밀번호 확인</label>
                   <div class="input-wrapper">
-                    <input
-                      v-model="pwForm.confirm"
-                      :type="showPw.confirm ? 'text' : 'password'"
-                      placeholder="새 비밀번호를 다시 입력하세요"
-                      :class="{ error: pwErrors.confirm }"
-                      autocomplete="new-password"
-                    />
+                    <input v-model="pwForm.confirm" :type="showPw.confirm ? 'text' : 'password'"
+                      placeholder="새 비밀번호를 다시 입력하세요" :class="{ error: pwErrors.confirm }" autocomplete="new-password" />
                     <button type="button" class="toggle-pw" @click="showPw.confirm = !showPw.confirm">
                       <EyeIcon :open="showPw.confirm" />
                     </button>
@@ -194,16 +174,41 @@
                     <span class="scrap-date">스크랩 {{ formatScrapDate(scrap.created_at) }}</span>
                   </div>
                   <div class="scrap-actions">
-                    <a
-                      v-if="scrapUrl(scrap)"
-                      class="scrap-link"
-                      :href="scrapUrl(scrap)"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
+                    <a v-if="scrapUrl(scrap)" class="scrap-link" :href="scrapUrl(scrap)" target="_blank"
+                      rel="noopener noreferrer">
                       상세보기
                     </a>
                     <button class="scrap-remove" type="button" @click="removeScrap(scrap.id)">삭제</button>
+                  </div>
+                </article>
+              </div>
+            </div>
+          </section>
+
+          <section class="double-shell settings-section">
+            <div class="double-core section-core">
+              <div class="scrap-head">
+                <h2 class="section-title no-border">내 게시글</h2>
+                <button class="btn-sm-ghost" type="button" :disabled="postsLoading" @click="fetchMyPosts">
+                  새로고침
+                </button>
+              </div>
+
+              <p v-if="postsError" class="error-msg">{{ postsError }}</p>
+              <div v-if="postsLoading" class="scrap-status">작성한 게시글을 불러오는 중입니다.</div>
+              <div v-else-if="myPosts.length === 0" class="scrap-status">아직 작성한 게시글이 없습니다.</div>
+              <div v-else class="scrap-list">
+                <article v-for="post in myPosts" :key="post.id" class="scrap-item">
+                  <div class="scrap-main">
+                    <span class="scrap-type post-badge">게시글</span>
+                    <h3>{{ post.title }}</h3>
+                    <p>{{ postMeta(post) }}</p>
+                    <span class="scrap-date">{{ formatScrapDate(post.created_at) }}</span>
+                  </div>
+                  <div class="scrap-actions">
+                    <router-link :to="`/posts/${post.id}`" class="scrap-link">
+                      보러가기
+                    </router-link>
                   </div>
                 </article>
               </div>
@@ -231,6 +236,7 @@ onMounted(() => {
   profileForm.username = user.value?.username ?? ''
   profileForm.bio = user.value?.bio ?? ''
   fetchMyScraps()
+  fetchMyPosts()
   window.addEventListener('focus', fetchMyScraps)
   window.addEventListener('scraps-updated', fetchMyScraps)
 })
@@ -430,6 +436,33 @@ function formatScrapDate(value) {
   if (!value) return ''
   return new Date(value).toLocaleDateString('ko-KR', { year: 'numeric', month: 'short', day: 'numeric' })
 }
+
+// ── 내 게시글
+const myPosts = ref([])
+const postsLoading = ref(false)
+const postsError = ref('')
+
+async function fetchMyPosts() {
+  postsLoading.value = true
+  postsError.value = ''
+  try {
+    const { data } = await api.get('/auth/activity')
+    myPosts.value = Array.isArray(data?.posts) ? data.posts : []
+  } catch (err) {
+    postsError.value = err.response?.data?.detail || '게시글 목록을 불러오지 못했습니다'
+    myPosts.value = []
+  } finally {
+    postsLoading.value = false
+  }
+}
+
+function postMeta(post) {
+  const parts = []
+  if (post.job_category) parts.push(post.job_category)
+  if (post.region) parts.push(post.region)
+  if (post.view_count != null) parts.push(`조회 ${post.view_count}`)
+  return parts.join(' · ') || '게시글'
+}
 </script>
 
 <!-- EyeIcon 인라인 컴포넌트 -->
@@ -597,9 +630,13 @@ export default { components: { EyeIcon } }
   transition: transform 0.25s ease;
 }
 
-.avatar-edit-btn:hover { transform: translateY(-1px); }
+.avatar-edit-btn:hover {
+  transform: translateY(-1px);
+}
 
-.hidden-input { display: none; }
+.hidden-input {
+  display: none;
+}
 
 .avatar-actions {
   display: flex;
@@ -621,8 +658,14 @@ export default { components: { EyeIcon } }
   transition: transform 0.25s ease;
 }
 
-.btn-sm-primary:hover:not(:disabled) { transform: translateY(-1px); }
-.btn-sm-primary:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-sm-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn-sm-primary:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 
 .btn-sm-ghost {
   padding: 6px 14px;
@@ -636,7 +679,10 @@ export default { components: { EyeIcon } }
   transition: all 0.25s ease;
 }
 
-.btn-sm-ghost:hover { border-color: rgba(126, 90, 65, 0.36); color: var(--color-ink); }
+.btn-sm-ghost:hover {
+  border-color: rgba(126, 90, 65, 0.36);
+  color: var(--color-ink);
+}
 
 .profile-info {
   text-align: center;
@@ -661,7 +707,9 @@ export default { components: { EyeIcon } }
   margin-bottom: 12px;
 }
 
-.profile-bio.empty { color: #b8b1a6; }
+.profile-bio.empty {
+  color: #b8b1a6;
+}
 
 .profile-role {
   display: inline-block;
@@ -742,7 +790,9 @@ export default { components: { EyeIcon } }
   box-shadow: 0 0 0 3px rgba(126, 90, 65, 0.12);
 }
 
-.form-group input.error { border-color: #ef4444; }
+.form-group input.error {
+  border-color: #ef4444;
+}
 
 .form-group textarea {
   padding: 12px 14px;
@@ -767,9 +817,13 @@ export default { components: { EyeIcon } }
   text-align: right;
 }
 
-.input-wrapper { position: relative; }
+.input-wrapper {
+  position: relative;
+}
 
-.input-wrapper input { padding-right: 44px; }
+.input-wrapper input {
+  padding-right: 44px;
+}
 
 .toggle-pw {
   position: absolute;
@@ -786,9 +840,14 @@ export default { components: { EyeIcon } }
   transition: color 0.2s ease;
 }
 
-.toggle-pw:hover { color: var(--color-accent); }
+.toggle-pw:hover {
+  color: var(--color-accent);
+}
 
-.error-msg { font-size: 12px; color: #ef4444; }
+.error-msg {
+  font-size: 12px;
+  color: #ef4444;
+}
 
 .success-msg {
   font-size: 13px;
@@ -846,6 +905,11 @@ export default { components: { EyeIcon } }
   color: var(--color-accent);
   font-size: 11px;
   font-weight: 700;
+}
+
+.post-badge {
+  background: rgba(99, 130, 196, 0.12);
+  color: #3b5a9e;
 }
 
 .scrap-main h3 {
@@ -918,8 +982,14 @@ export default { components: { EyeIcon } }
   padding: 0 24px;
 }
 
-.btn-save:hover:not(:disabled) { transform: translateY(-1px); }
-.btn-save:disabled { opacity: 0.6; cursor: not-allowed; }
+.btn-save:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn-save:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
 
 .promote-section .double-core {
   border: 1px solid rgba(230, 143, 0, 0.2);
@@ -953,9 +1023,14 @@ export default { components: { EyeIcon } }
   animation: spin 0.7s linear infinite;
 }
 
-@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
 
 @media (max-width: 1024px) {
+
   .section-head,
   .profile-layout {
     grid-template-columns: 1fr;

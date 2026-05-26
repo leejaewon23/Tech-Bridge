@@ -31,13 +31,12 @@
     </div>
 
     <div class="job-grid">
-      <div v-for="(job, index) in sortedJobs" :key="job.id" class="job-card card"
+      <div v-for="(job, index) in sortedJobs" :key="job.id" class="job-card card card-hidden"
         :class="{ 'no-link': !job.externalUrl }" :style="{ '--index': index + 2 }" @click="openExternal(job)">
         <div class="card-body">
           <div class="card-top-status">
             <button class="scrap-btn" @click.stop="toggleScrap(job, 'job')"
-              :class="{ scrapped: isScrapped(job, 'job') }"
-              :title="isScrapped(job, 'job') ? '스크랩 취소' : '스크랩'">
+              :class="{ scrapped: isScrapped(job, 'job') }" :title="isScrapped(job, 'job') ? '스크랩 취소' : '스크랩'">
               <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" class="bookmark-icon">
                 <path d="M5 3h14a1 1 0 0 1 1 1v17l-8-4-8 4V4a1 1 0 0 1 1-1z" />
               </svg>
@@ -150,6 +149,11 @@ export default {
       return list;
     }
   },
+  watch: {
+    sortedJobs() {
+      this.$nextTick(() => this.initReveal());
+    }
+  },
   mounted() {
     this.$nextTick(() => {
       setTimeout(async () => {
@@ -196,14 +200,13 @@ export default {
         });
       };
       const observer = new IntersectionObserver(observerCallback, { threshold: 0.1 });
-      const reveals = document.querySelectorAll(".reveal");
+      const targets = document.querySelectorAll(".reveal, .card-hidden"); // ← 수정
 
-      if (reveals.length === 0) {
-        // 요소가 아직 렌더링되지 않았다면 짧은 시간 후 재시도
+      if (targets.length === 0) {
         setTimeout(() => this.initReveal(), 200);
         return;
       }
-      reveals.forEach((el) => observer.observe(el));
+      targets.forEach((el) => observer.observe(el));
     },
     async fetchJobs(options = {}) {
       const silent = Boolean(options.silent);
@@ -434,7 +437,7 @@ export default {
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.03);
   /* 부드러운 변화를 위해 반드시 필요 (0.3초 동안 부드럽게) */
   transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.3s ease;
-  
+
   /* 마우스 커서 모양 변경 */
   cursor: pointer;
 }
@@ -443,16 +446,29 @@ export default {
   cursor: default;
 }
 
-.card:hover {
-  /* 1.03배로 살짝 확대 (너무 크면 옆 카드와 겹치니 적당하게) */
-  transform: translateY(-8px) scale(1.03); 
-  
-  /* 그림자를 더 진하게 해서 붕 떠 있는 느낌 주기 */
+.card-hidden {
+  opacity: 0;
+  transform: translateY(20px);
+  filter: blur(8px);
+  transition: opacity 0.8s ease-out,
+    filter 0.8s ease-out,
+    transform 0.8s ease-out,
+    box-shadow 0.3s ease,
+    border-color 0.3s ease;
+}
+
+.card-hidden.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+  filter: blur(0);
+}
+
+.card-hidden.is-visible:hover {
+  transform: translateY(-8px) scale(1.03);
   box-shadow: 0 15px 30px rgba(0, 0, 0, 0.12);
-  
-  /* 선택되었다는 느낌을 주기 위해 테두리 색상 강조 (선택 사항) */
   border-color: #5d4037;
 }
+
 
 .card-body {
   padding: 40px 50px;

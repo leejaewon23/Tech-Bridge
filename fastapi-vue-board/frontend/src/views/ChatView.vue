@@ -1,43 +1,41 @@
 <template>
   <div class="chat-page-container">
-    <div class="chat-shell card">
+    <div class="chat-shell">
       <!-- ── 좌측: 채팅방 목록 ── -->
       <aside class="rooms-sidebar" :class="{ 'mobile-hidden': activeRoomId && isMobile }">
         <div class="sidebar-header">
-          <h2>메시지</h2>
-          <div class="sidebar-actions">
-            <button class="icon-btn-small" title="새 채팅">
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
-                <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
-              </svg>
-            </button>
+          <div class="header-title-row">
+            <div class="header-dot"></div>
+            <h2>메시지</h2>
           </div>
+          <button class="icon-btn-ghost" title="새 채팅">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+              <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+            </svg>
+          </button>
         </div>
 
         <div class="search-rooms">
           <div class="search-input-wrap">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
               <circle cx="11" cy="11" r="8" />
               <path d="m21 21-4.35-4.35" />
             </svg>
-            <input type="text" v-model="roomSearchQuery" placeholder="대화 상대 검색..." />
+            <input type="text" v-model="roomSearchQuery" placeholder="검색..." />
           </div>
         </div>
 
-        <div class="rooms-list" v-if="rooms.length > 0">
-          <div 
-            v-for="room in filteredRooms" 
-            :key="room.id" 
-            class="room-item"
-            :class="{ 'active': activeRoomId === room.id, 'unread': hasUnread(room) }"
-            @click="selectRoom(room.id)"
-          >
+        <div class="section-label">최근 대화</div>
+
+        <transition-group name="room-list" tag="div" class="rooms-list" v-if="rooms.length > 0">
+          <div v-for="room in filteredRooms" :key="room.id" class="room-item"
+            :class="{ 'active': activeRoomId === room.id, 'unread': hasUnread(room) }" @click="selectRoom(room.id)">
             <div class="room-avatar">
               <div class="avatar-circle" :style="{ background: getAvatarColor(room) }">
                 {{ getRoomInitial(room) }}
               </div>
-              <span v-if="isOnline(room)" class="online-indicator"></span>
+              <span v-if="isOnline(room)" class="online-dot"></span>
             </div>
             <div class="room-info">
               <div class="room-top">
@@ -50,17 +48,19 @@
               </div>
             </div>
           </div>
-        </div>
-        
+        </transition-group>
+
         <div v-else-if="loadingRooms" class="rooms-state">
           <div class="loader-spinner"></div>
-          <p>채팅방을 불러오는 중...</p>
+          <p>불러오는 중...</p>
         </div>
-        
+
         <div v-else class="rooms-state">
-          <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-            <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-          </svg>
+          <div class="empty-icon-wrap">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+            </svg>
+          </div>
           <p>진행 중인 대화가 없습니다.</p>
         </div>
       </aside>
@@ -133,12 +133,47 @@
                     <div v-else class="bubble">
                       <p>{{ msg.content }}</p>
                     </div>
-                    <time class="msg-time">{{ formatMsgTime(msg.created_at) }}</time>
                   </div>
                 </div>
+                <div class="header-actions">
+                  <button class="icon-btn-ghost">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <circle cx="12" cy="5" r="1.2" fill="currentColor" />
+                      <circle cx="12" cy="12" r="1.2" fill="currentColor" />
+                      <circle cx="12" cy="19" r="1.2" fill="currentColor" />
+                    </svg>
+                  </button>
+                </div>
+              </header>
+
+              <div class="messages-area" ref="messageContainer">
+                <div v-if="loadingMessages" class="messages-state">
+                  <div class="loader-spinner"></div>
+                </div>
+
+                <template v-else>
+                  <transition-group name="msg" tag="div" class="messages-inner">
+                    <div v-for="(msg, idx) in messages" :key="msg.id" class="message-row"
+                      :class="{ 'mine': msg.sender_id === currentUserId }">
+                      <div v-if="shouldShowDate(msg, idx)" class="date-divider">
+                        <span>{{ formatDateDivider(msg.created_at) }}</span>
+                      </div>
+
+                      <div class="message-bubble-wrap">
+                        <div v-if="msg.sender_id !== currentUserId" class="msg-avatar">
+                          {{ getRoomInitial(activeRoom) }}
+                        </div>
+                        <div class="message-content">
+                          <div class="bubble">
+                            <p>{{ msg.content }}</p>
+                          </div>
+                          <time class="msg-time">{{ formatMsgTime(msg.created_at) }}</time>
+                        </div>
+                      </div>
+                    </div>
+                  </transition-group>
+                </template>
               </div>
-            </template>
-          </div>
 
           <footer class="chat-input-area">
             <div class="input-shell">
@@ -176,23 +211,18 @@
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
                   <path d="M22 2 11 13" /><path d="m22 2-7 20-4-9-9-4 20-7z" />
                 </svg>
-              </button>
+              </div>
             </div>
-          </footer>
-        </template>
-
-        <div v-else class="empty-chat-state">
-          <div class="empty-art">
-            <div class="art-circle">
-               <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2">
-                <path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z" />
+            <h2>내 메시지</h2>
+            <p>동료 개발자와 대화를 시작해보세요</p>
+            <button class="primary-cta" @click="focusSearch">
+              <span>새 대화 시작하기</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+                <path d="M5 12h14M12 5l7 7-7 7" />
               </svg>
-            </div>
+            </button>
           </div>
-          <h2>내 메시지</h2>
-          <p>동료 개발자와 대화를 시작해보세요.</p>
-          <button class="primary-cta" @click="focusSearch">새 대화 시작하기</button>
-        </div>
+        </transition>
       </main>
     </div>
   </div>
@@ -208,7 +238,6 @@ const authStore = useAuthStore()
 const route = useRoute()
 const currentUserId = computed(() => authStore.user?.id)
 
-// 상태 관리
 const rooms = ref([])
 const activeRoomId = ref(null)
 const messages = ref([])
@@ -221,13 +250,11 @@ const uploadingAttachment = ref(false)
 const onlineUserIds = ref([])
 const isMobile = ref(window.innerWidth <= 768)
 
-// DOM 참조
 const messageContainer = ref(null)
 const inputRef = ref(null)
 const attachmentInputRef = ref(null)
 const ws = ref(null)
 
-// 계산된 속성
 const activeRoom = computed(() => rooms.value.find(r => r.id === activeRoomId.value))
 const filteredRooms = computed(() => {
   if (!roomSearchQuery.value) return rooms.value
@@ -235,7 +262,6 @@ const filteredRooms = computed(() => {
   return rooms.value.filter(r => getRoomName(r).toLowerCase().includes(q))
 })
 
-// 로직 메서드
 const fetchRooms = async () => {
   loadingRooms.value = true
   try {
@@ -261,24 +287,16 @@ const selectRouteRoom = async () => {
 
 const selectRoom = async (roomId) => {
   if (activeRoomId.value === roomId) return
-  
-  if (ws.value) {
-    ws.value.close()
-  }
-  
+  if (ws.value) ws.value.close()
   activeRoomId.value = roomId
   onlineUserIds.value = []
   loadingMessages.value = true
-  
   try {
     const res = await api.get(`/chat/rooms/${roomId}/messages`)
     messages.value = res.data
     await api.patch(`/chat/rooms/${roomId}/read`)
-    
-    // 알림 카운트 갱신 (로컬)
     const rIdx = rooms.value.findIndex(r => r.id === roomId)
     if (rIdx !== -1) rooms.value[rIdx].unread_count = 0
-
     await nextTick()
     scrollToBottom()
     connectWebSocket(roomId)
@@ -292,12 +310,9 @@ const selectRoom = async (roomId) => {
 const connectWebSocket = (roomId) => {
   const token = localStorage.getItem('access_token')
   const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  // 실제 서버 주소에 맞게 수정 필요 (현재 127.0.0.1:8000 가정)
   ws.value = new WebSocket(`${protocol}//127.0.0.1:8000/chat/ws/${roomId}?token=${token}`)
 
   ws.value.onmessage = (event) => {
-    // 백엔드 broadcast 형식에 따라 파싱 로직 변경 필요
-    // 현재 백엔드는 "user_id: text" 문자열을 보내거나 JSON을 보낼 수 있음
     try {
         // 백엔드에서 JSON으로 보낼 경우를 대비
         const data = JSON.parse(event.data)
@@ -321,7 +336,6 @@ const connectWebSocket = (roomId) => {
             created_at: new Date().toISOString()
         })
     }
-    
     nextTick(scrollToBottom)
   }
 
@@ -331,13 +345,9 @@ const connectWebSocket = (roomId) => {
 
 const sendMessage = () => {
   if (!newMessage.value.trim() || !ws.value) return
-  
   ws.value.send(newMessage.value.trim())
   newMessage.value = ''
-  
-  if (inputRef.value) {
-    inputRef.value.style.height = 'auto'
-  }
+  if (inputRef.value) inputRef.value.style.height = 'auto'
 }
 
 const handleMessageKeydown = (event) => {
@@ -385,9 +395,7 @@ const handleAttachmentSelected = async (event) => {
 
 // 유틸리티
 const scrollToBottom = () => {
-  if (messageContainer.value) {
-    messageContainer.value.scrollTop = messageContainer.value.scrollHeight
-  }
+  if (messageContainer.value) messageContainer.value.scrollTop = messageContainer.value.scrollHeight
 }
 
 const getFileUrl = (fileUrl) => {
@@ -406,18 +414,14 @@ const formatFileSize = (size) => {
 const getRoomName = (room) => {
   if (!room) return '대화'
   if (room.type === 'group') return room.name || '그룹 채팅'
-  
-  // 1:1 채팅일 경우 내가 아닌 다른 멤버의 이름을 반환
   const otherMember = room.members?.find(m => m.user_id !== currentUserId.value)
-  return otherMember?.user?.username || `사용자 ${room.id}` 
+  return otherMember?.user?.username || `사용자 ${room.id}`
 }
 
-const getRoomInitial = (room) => {
-  return getRoomName(room).charAt(0)
-}
+const getRoomInitial = (room) => getRoomName(room).charAt(0)
 
 const getAvatarColor = (room) => {
-  const colors = ['#835d43', '#312821', '#a68b6a', '#5d4a38']
+  const colors = ['#7c5c42', '#3d2e22', '#9e7a58', '#c4956a', '#5a4132']
   const otherMember = room?.members?.find(m => m.user_id !== currentUserId.value)
   return colors[(otherMember?.user_id || 0) % colors.length]
 }
@@ -426,8 +430,6 @@ const formatTime = (isoStr) => {
   if (!isoStr) return ''
   const date = new Date(isoStr)
   const now = new Date()
-  
-  // 오늘이면 시간, 아니면 날짜 표시
   if (date.toDateString() === now.toDateString()) {
     return `${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`
   }
@@ -435,23 +437,21 @@ const formatTime = (isoStr) => {
 }
 
 const formatMsgTime = (isoStr) => {
-    const date = new Date(isoStr)
-    const ampm = date.getHours() >= 12 ? '오후' : '오전'
-    const hours = date.getHours() % 12 || 12
-    return `${ampm} ${hours}:${String(date.getMinutes()).padStart(2, '0')}`
+  const date = new Date(isoStr)
+  const ampm = date.getHours() >= 12 ? '오후' : '오전'
+  const hours = date.getHours() % 12 || 12
+  return `${ampm} ${hours}:${String(date.getMinutes()).padStart(2, '0')}`
 }
 
 const formatDateDivider = (isoStr) => {
-    const date = new Date(isoStr)
-    return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`
+  const date = new Date(isoStr)
+  return `${date.getFullYear()}년 ${date.getMonth() + 1}월 ${date.getDate()}일`
 }
 
 const shouldShowDate = (msg, idx) => {
-    if (idx === 0) return true
-    const prevMsg = messages.value[idx - 1]
-    const currDate = new Date(msg.created_at).toDateString()
-    const prevDate = new Date(prevMsg.created_at).toDateString()
-    return currDate !== prevDate
+  if (idx === 0) return true
+  const prevMsg = messages.value[idx - 1]
+  return new Date(msg.created_at).toDateString() !== new Date(prevMsg.created_at).toDateString()
 }
 
 const hasUnread = (room) => room.unread_count > 0
@@ -461,14 +461,10 @@ const isOnline = (room) => {
 }
 
 const focusSearch = () => {
-  // 새 대화는 게시글의 '메시지 보내기' 버튼을 통하는 것이 현재 주요 플로우임을 안내
-  alert("게시글 상세 페이지의 '메시지 보내기' 버튼을 통해 새로운 대화를 시작할 수 있습니다.");
+  alert("게시글 상세 페이지의 '메시지 보내기' 버튼을 통해 새로운 대화를 시작할 수 있습니다.")
 }
 
-// 브라우저 리사이즈 대응
-const handleResize = () => {
-  isMobile.value = window.innerWidth <= 768
-}
+const handleResize = () => { isMobile.value = window.innerWidth <= 768 }
 
 onMounted(async () => {
   await fetchRooms()
@@ -481,7 +477,6 @@ onUnmounted(() => {
   window.removeEventListener('resize', handleResize)
 })
 
-// 텍스트 영역 높이 자동 조절
 watch(newMessage, () => {
   if (!inputRef.value) return
   inputRef.value.style.height = 'auto'
@@ -497,129 +492,251 @@ watch(
 </script>
 
 <style scoped>
+@import url('https://fonts.googleapis.com/css2?family=Pretendard:wght@400;500;600;700;800&display=swap');
+
+/* ── CSS 변수 ── */
 .chat-page-container {
-  max-width: 1200px;
-  height: calc(100vh - 120px);
-  margin: 20px auto;
+  --color-bg: #f7f4f1;
+  --color-sidebar: #ffffff;
+  --color-window: #faf8f6;
+  --color-primary: #5a3e2b;
+  --color-primary-light: #7c5c42;
+  --color-accent: #c4895a;
+  --color-border: #ece8e3;
+  --color-border-soft: #f2eeea;
+  --color-text-main: #2a1f16;
+  --color-text-muted: #9e8472;
+  --color-text-light: #bba898;
+  --color-bubble-mine: #3d2e22;
+  --color-bubble-other: #ffffff;
+  --color-hover: #f9f6f3;
+  --color-active: #f3ede7;
+  --color-unread: #e8ddd5;
+  --radius-card: 28px;
+  --radius-bubble: 20px;
+  --radius-avatar: 14px;
+  --shadow-card: 0 24px 64px -16px rgba(58, 38, 22, 0.14), 0 4px 16px -4px rgba(58, 38, 22, 0.06);
+  --font: 'Pretendard', -apple-system, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+.chat-page-container {
+  font-family: var(--font);
+  max-width: 1100px;
+  height: calc(100vh - 112px);
+  margin: 24px auto;
   padding: 0 20px;
 }
 
+/* ── 쉘 ── */
 .chat-shell {
   display: flex;
   height: 100%;
-  background: white;
-  border-radius: 32px;
+  background: var(--color-window);
+  border-radius: var(--radius-card);
   overflow: hidden;
-  box-shadow: 0 20px 60px -20px rgba(76, 56, 41, 0.15);
-  border: 1px solid rgba(196, 142, 102, 0.15);
+  box-shadow: var(--shadow-card);
+  border: 1px solid var(--color-border);
 }
 
-/* ── 사이드바 ── */
+/* ════════════════════════════
+   사이드바
+════════════════════════════ */
 .rooms-sidebar {
-  width: 360px;
+  width: 320px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
-  border-right: 1px solid #f0ede9;
-  background: #fffcf9;
+  background: var(--color-sidebar);
+  border-right: 1px solid var(--color-border);
 }
 
 .sidebar-header {
-  padding: 24px 24px 16px;
+  padding: 28px 20px 12px;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
-.sidebar-header h2 {
-  font-size: 1.5rem;
-  font-weight: 800;
-  color: #312821;
-  letter-spacing: -0.03em;
+.header-title-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
 }
 
+.header-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-accent);
+}
+
+.sidebar-header h2 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  color: var(--color-text-main);
+  letter-spacing: -0.04em;
+}
+
+.icon-btn-ghost {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-muted);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.15s, color 0.15s;
+}
+
+.icon-btn-ghost:hover {
+  background: var(--color-hover);
+  color: var(--color-text-main);
+}
+
+/* 검색 */
 .search-rooms {
-  padding: 0 24px 20px;
+  padding: 0 16px 4px;
 }
 
 .search-input-wrap {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 12px 16px;
-  background: #f5f0ed;
-  border-radius: 14px;
-  color: #a68b6a;
+  padding: 10px 14px;
+  background: var(--color-hover);
+  border-radius: 12px;
+  color: var(--color-text-light);
+  border: 1px solid transparent;
+  transition: border-color 0.2s;
+}
+
+.search-input-wrap:focus-within {
+  border-color: var(--color-border);
+  background: #fff;
 }
 
 .search-input-wrap input {
   border: none;
   background: transparent;
   outline: none;
-  font-size: 0.95rem;
+  font-size: 0.88rem;
   width: 100%;
-  color: #312821;
+  color: var(--color-text-main);
+  font-family: var(--font);
 }
 
+.search-input-wrap input::placeholder {
+  color: var(--color-text-light);
+}
+
+/* 섹션 레이블 */
+.section-label {
+  padding: 16px 20px 8px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-text-light);
+}
+
+/* 방 목록 */
 .rooms-list {
   flex: 1;
   overflow-y: auto;
+  padding: 0 8px 12px;
+}
+
+.rooms-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.rooms-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.rooms-list::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
 }
 
 .room-item {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px 24px;
+  gap: 12px;
+  padding: 12px 12px;
   cursor: pointer;
-  transition: all 0.2s;
-  border-left: 4px solid transparent;
+  transition: background 0.15s;
+  border-radius: 14px;
+  position: relative;
+  margin-bottom: 2px;
 }
 
 .room-item:hover {
-  background: #fdfaf7;
+  background: var(--color-hover);
 }
 
 .room-item.active {
-  background: #fdf5f0;
-  border-left-color: #835d43;
+  background: var(--color-active);
 }
 
+.room-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-accent);
+}
+
+/* 아바타 */
 .room-avatar {
   position: relative;
   flex-shrink: 0;
 }
 
 .avatar-circle {
-  width: 52px;
-  height: 52px;
-  border-radius: 18px;
+  width: 46px;
+  height: 46px;
+  border-radius: var(--radius-avatar);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: white;
+  color: rgba(255, 255, 255, 0.95);
   font-weight: 800;
-  font-size: 1.2rem;
-  box-shadow: 0 8px 16px -4px rgba(0,0,0,0.1);
+  font-size: 1.05rem;
+  letter-spacing: -0.02em;
 }
 
-.avatar-circle.small {
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  font-size: 1rem;
+.header-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 11px;
+  font-size: 0.95rem;
 }
 
-.online-indicator {
+.online-dot {
   position: absolute;
   bottom: -2px;
   right: -2px;
-  width: 14px;
-  height: 14px;
-  background: #27ae60;
-  border: 3px solid #fffcf9;
+  width: 12px;
+  height: 12px;
+  background: #3dba6e;
+  border: 2.5px solid #fff;
   border-radius: 50%;
 }
 
+/* 방 정보 */
 .room-info {
   flex: 1;
   min-width: 0;
@@ -629,61 +746,116 @@ watch(
   display: flex;
   justify-content: space-between;
   align-items: center;
-  margin-bottom: 4px;
+  margin-bottom: 3px;
 }
 
 .room-name {
   font-weight: 700;
-  color: #312821;
-  font-size: 1rem;
+  font-size: 0.92rem;
+  color: var(--color-text-main);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .last-time {
-  font-size: 0.75rem;
-  color: #a68b6a;
+  font-size: 0.7rem;
+  color: var(--color-text-light);
+  white-space: nowrap;
+  flex-shrink: 0;
+  margin-left: 8px;
 }
 
 .room-bottom {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
 }
 
 .last-msg {
-  font-size: 0.88rem;
-  color: #835d43;
+  font-size: 0.82rem;
+  color: var(--color-text-muted);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 180px;
+  flex: 1;
 }
 
 .unread-badge {
-  background: #835d43;
+  background: var(--color-accent);
   color: white;
-  font-size: 0.7rem;
+  font-size: 0.67rem;
   font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 10px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
 }
 
-.room-item.unread .room-name { color: #000; }
-.room-item.unread .last-msg { color: #312821; font-weight: 600; }
+.room-item.unread .room-name {
+  font-weight: 800;
+}
 
-/* ── 채팅창 ── */
+.room-item.unread .last-msg {
+  color: var(--color-text-main);
+  font-weight: 600;
+}
+
+/* 빈 상태 */
+.rooms-state {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: var(--color-text-light);
+  font-size: 0.85rem;
+  padding: 40px 0;
+}
+
+.empty-icon-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 16px;
+  background: var(--color-hover);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+/* ════════════════════════════
+   채팅창
+════════════════════════════ */
 .chat-window {
   flex: 1;
   display: flex;
   flex-direction: column;
-  background: white;
+  background: var(--color-window);
+  min-width: 0;
 }
 
+/* 헤더 */
 .chat-header {
   padding: 16px 24px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #f0ede9;
+  background: var(--color-sidebar);
+  border-bottom: 1px solid var(--color-border);
+  flex-shrink: 0;
+}
+
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
 .active-user-info {
@@ -692,60 +864,106 @@ watch(
   gap: 12px;
 }
 
-.active-user-info h3 {
-  font-size: 1.1rem;
+.user-meta h3 {
+  font-size: 0.98rem;
   font-weight: 800;
-  color: #312821;
+  color: var(--color-text-main);
+  letter-spacing: -0.02em;
 }
 
-.active-user-info .status {
-  font-size: 0.78rem;
-  color: #27ae60;
-  font-weight: 600;
+.status-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 2px;
 }
 
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+
+.status-dot.online {
+  background: #3dba6e;
+}
+
+.status-text {
+  font-size: 0.72rem;
+  color: var(--color-text-muted);
+  font-weight: 500;
+}
+
+/* 메시지 영역 */
 .messages-area {
   flex: 1;
   overflow-y: auto;
-  padding: 24px;
+  padding: 28px 28px 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  background: #fafafa;
+  gap: 2px;
 }
 
+.messages-area::-webkit-scrollbar {
+  width: 4px;
+}
+
+.messages-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.messages-area::-webkit-scrollbar-thumb {
+  background: var(--color-border);
+  border-radius: 4px;
+}
+
+.messages-state {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 날짜 구분선 */
+.date-divider {
+  text-align: center;
+  margin: 24px 0 12px;
+  position: relative;
+}
+
+.date-divider::before {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--color-border-soft);
+}
+
+.date-divider span {
+  position: relative;
+  background: var(--color-window);
+  padding: 0 14px;
+  font-size: 0.72rem;
+  color: var(--color-text-light);
+  font-weight: 600;
+  letter-spacing: 0.02em;
+}
+
+/* 메시지 버블 */
 .message-row {
   display: flex;
   flex-direction: column;
-  margin-bottom: 4px;
-}
-
-.date-divider {
-    text-align: center;
-    margin: 20px 0;
-    position: relative;
-}
-.date-divider::before {
-    content: '';
-    position: absolute;
-    top: 50%; left: 0; right: 0;
-    height: 1px; background: #eee;
-    z-index: 1;
-}
-.date-divider span {
-    position: relative;
-    z-index: 2;
-    background: #fafafa;
-    padding: 0 16px;
-    font-size: 0.75rem;
-    color: #a68b6a;
-    font-weight: 600;
+  margin-bottom: 2px;
 }
 
 .message-bubble-wrap {
   display: flex;
-  gap: 10px;
-  max-width: 80%;
+  gap: 9px;
+  max-width: 72%;
+  align-items: flex-end;
 }
 
 .mine .message-bubble-wrap {
@@ -754,20 +972,31 @@ watch(
 }
 
 .msg-avatar {
-    width: 32px; height: 32px;
-    border-radius: 10px;
-    background: #f0ede9;
-    display: flex; align-items: center; justify-content: center;
-    font-size: 0.8rem; font-weight: 700; color: #a68b6a;
-    flex-shrink: 0;
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  background: var(--color-unread);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 800;
+  color: var(--color-primary-light);
+  flex-shrink: 0;
+  margin-bottom: 1px;
+}
+
+.message-content {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
 }
 
 .bubble {
-  padding: 12px 16px;
-  border-radius: 18px;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  position: relative;
+  padding: 11px 16px;
+  border-radius: var(--radius-bubble);
+  font-size: 0.92rem;
+  line-height: 1.55;
 }
 
 .attachment-bubble {
@@ -826,41 +1055,52 @@ watch(
 }
 
 .mine .bubble {
-  background: #312821;
-  color: white;
-  border-bottom-right-radius: 4px;
+  background: var(--color-bubble-mine);
+  color: rgba(255, 255, 255, 0.95);
+  border-bottom-right-radius: 6px;
 }
 
 .message-row:not(.mine) .bubble {
-  background: white;
-  color: #312821;
-  border-bottom-left-radius: 4px;
-  border: 1px solid #f0ede9;
+  background: var(--color-bubble-other);
+  color: var(--color-text-main);
+  border-bottom-left-radius: 6px;
+  border: 1px solid var(--color-border-soft);
+  box-shadow: 0 1px 4px rgba(58, 38, 22, 0.05);
 }
 
 .msg-time {
-  font-size: 0.7rem;
-  color: #a68b6a;
-  margin-top: 4px;
+  font-size: 0.68rem;
+  color: var(--color-text-light);
   display: block;
+  padding: 0 4px;
 }
 
-.mine .msg-time { text-align: right; }
+.mine .msg-time {
+  text-align: right;
+}
 
-/* ── 입력 영역 ── */
+/* ── 입력창 ── */
 .chat-input-area {
-  padding: 20px 24px 30px;
-  background: white;
+  padding: 16px 24px 24px;
+  background: var(--color-sidebar);
+  border-top: 1px solid var(--color-border-soft);
+  flex-shrink: 0;
 }
 
 .input-shell {
   display: flex;
   align-items: flex-end;
-  gap: 12px;
-  background: #f8f6f3;
-  padding: 8px 12px;
-  border-radius: 20px;
-  border: 1px solid #f0ede9;
+  gap: 8px;
+  background: var(--color-window);
+  padding: 6px 6px 6px 14px;
+  border-radius: 18px;
+  border: 1.5px solid var(--color-border);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.input-shell:focus-within {
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px rgba(196, 137, 90, 0.1);
 }
 
 .input-shell textarea {
@@ -868,23 +1108,34 @@ watch(
   border: none;
   background: transparent;
   outline: none;
-  padding: 10px 4px;
-  font-family: inherit;
-  font-size: 0.95rem;
+  padding: 8px 0;
+  font-family: var(--font);
+  font-size: 0.92rem;
+  color: var(--color-text-main);
   max-height: 120px;
   resize: none;
+  line-height: 1.5;
 }
 
-.attach-btn, .send-btn {
-  width: 42px;
-  height: 42px;
-  border-radius: 14px;
+.input-shell textarea::placeholder {
+  color: var(--color-text-light);
+}
+
+.attach-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  border: none;
+  background: transparent;
+  color: var(--color-text-light);
+  cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  border: none;
-  transition: all 0.2s;
+  transition: background 0.15s, color 0.15s;
+  flex-shrink: 0;
+  align-self: flex-end;
+  margin-bottom: 2px;
 }
 
 .attach-btn { background: transparent; color: #a68b6a; }
@@ -893,13 +1144,36 @@ watch(
 .attachment-input { display: none; }
 
 .send-btn {
-  background: #312821;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  border: none;
+  background: var(--color-border);
+  color: var(--color-text-light);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.2s, color 0.2s, transform 0.15s;
+  flex-shrink: 0;
+  align-self: flex-end;
+}
+
+.send-btn.active {
+  background: var(--color-bubble-mine);
   color: white;
 }
-.send-btn:disabled { opacity: 0.3; cursor: not-allowed; }
-.send-btn:hover:not(:disabled) { transform: scale(1.05); background: #000; }
 
-/* ── 상태 표시 ── */
+.send-btn:disabled {
+  cursor: not-allowed;
+}
+
+.send-btn.active:hover {
+  background: var(--color-primary);
+  transform: scale(1.06);
+}
+
+/* ── 빈 채팅 상태 ── */
 .empty-chat-state {
   flex: 1;
   display: flex;
@@ -907,36 +1181,432 @@ watch(
   align-items: center;
   justify-content: center;
   text-align: center;
-  color: #a68b6a;
+  padding: 40px;
 }
 
-.art-circle {
-    width: 120px; height: 120px;
-    border-radius: 40px;
-    background: #fdfaf7;
-    display: flex; align-items: center; justify-content: center;
-    margin-bottom: 24px;
-    color: #ebdccf;
+.empty-art {
+  position: relative;
+  width: 110px;
+  height: 110px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 32px;
 }
 
-.empty-chat-state h2 { color: #312821; margin-bottom: 12px; font-weight: 800; }
-.empty-chat-state p { margin-bottom: 30px; }
-
-.loader-spinner {
-  width: 24px; height: 24px;
-  border: 3px solid #f0ede9;
-  border-top-color: #835d43;
+.art-ring {
+  position: absolute;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  border: 1.5px solid var(--color-border);
 }
 
-@keyframes spin { to { transform: rotate(360deg); } }
+.art-ring.outer {
+  width: 110px;
+  height: 110px;
+}
+
+.art-ring.inner {
+  width: 78px;
+  height: 78px;
+}
+
+.art-icon {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--color-sidebar);
+  border: 1.5px solid var(--color-border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-light);
+  box-shadow: 0 4px 16px rgba(58, 38, 22, 0.08);
+  position: relative;
+  z-index: 1;
+}
+
+.empty-chat-state h2 {
+  font-size: 1.3rem;
+  font-weight: 800;
+  color: var(--color-text-main);
+  margin-bottom: 10px;
+  letter-spacing: -0.03em;
+}
+
+.empty-chat-state p {
+  font-size: 0.9rem;
+  color: var(--color-text-muted);
+  margin-bottom: 28px;
+  line-height: 1.6;
+}
+
+.primary-cta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 22px;
+  background: var(--color-bubble-mine);
+  color: rgba(255, 255, 255, 0.95);
+  border: none;
+  border-radius: 14px;
+  font-family: var(--font);
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.15s;
+  letter-spacing: -0.01em;
+}
+
+.primary-cta:hover {
+  background: var(--color-primary);
+  transform: translateY(-1px);
+}
+
+/* 로더 */
+.loader-spinner {
+  width: 22px;
+  height: 22px;
+  border: 2.5px solid var(--color-border);
+  border-top-color: var(--color-accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+/* ════════════════════════════
+   애니메이션
+════════════════════════════ */
+
+/* 채팅 쉘 진입 */
+.chat-shell {
+  animation: shell-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes shell-in {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 사이드바 헤더 요소 순차 진입 */
+.sidebar-header {
+  animation: fade-down 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.1s both;
+}
+
+.search-rooms {
+  animation: fade-down 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.18s both;
+}
+
+.section-label {
+  animation: fade-down 0.4s cubic-bezier(0.22, 1, 0.36, 1) 0.24s both;
+}
+
+@keyframes fade-down {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 채팅방 목록 아이템 진입 */
+.room-list-enter-active {
+  animation: room-slide-in 0.3s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.room-list-leave-active {
+  animation: room-slide-in 0.2s cubic-bezier(0.22, 1, 0.36, 1) reverse both;
+}
+
+.room-list-move {
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes room-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(-12px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* 채팅창 전환 (방 선택 시) */
+.chat-switch-enter-active {
+  animation: chat-fade-in 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.chat-switch-leave-active {
+  animation: chat-fade-in 0.15s ease-in reverse both;
+  position: absolute;
+  width: 100%;
+}
+
+@keyframes chat-fade-in {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* chat-inner이 flex column을 채우도록 */
+.chat-inner {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+/* messages-inner: transition-group wrapper */
+.messages-inner {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* 메시지 버블 진입 */
+.msg-enter-active {
+  animation: msg-pop 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.msg-leave-active {
+  animation: msg-pop 0.15s ease-in reverse both;
+}
+
+.msg-move {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes msg-pop {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+/* 내 메시지는 오른쪽에서 진입 */
+.mine .message-bubble-wrap {
+  animation: msg-mine-in 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes msg-mine-in {
+  from {
+    opacity: 0;
+    transform: translateX(12px) scale(0.97);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateX(0) scale(1);
+  }
+}
+
+/* 빈 채팅 상태 진입 */
+.empty-chat-state {
+  animation: empty-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes empty-in {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 아트 링 회전 */
+.art-ring.outer {
+  animation: spin-slow 12s linear infinite;
+}
+
+.art-ring.inner {
+  animation: spin-slow 8s linear infinite reverse;
+}
+
+@keyframes spin-slow {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* 아이콘 버튼 hover scale */
+.icon-btn-ghost {
+  transition: background 0.15s, color 0.15s, transform 0.15s;
+}
+
+.icon-btn-ghost:hover {
+  transform: scale(1.08);
+}
+
+.icon-btn-ghost:active {
+  transform: scale(0.95);
+}
+
+/* room-item hover 개선 */
+.room-item {
+  transition: background 0.15s, transform 0.15s;
+}
+
+.room-item:hover {
+  transform: translateX(2px);
+}
+
+.room-item:active {
+  transform: translateX(2px) scale(0.98);
+}
+
+/* 전송 버튼 전환 */
+.send-btn {
+  transition: background 0.2s, color 0.2s, transform 0.15s, box-shadow 0.2s;
+}
+
+.send-btn.active {
+  box-shadow: 0 4px 14px rgba(58, 38, 22, 0.25);
+}
+
+.send-btn.active:hover {
+  box-shadow: 0 6px 20px rgba(58, 38, 22, 0.3);
+}
+
+/* unread-badge 펄스 */
+.unread-badge {
+  animation: badge-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes badge-pulse {
+
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.8;
+    transform: scale(0.9);
+  }
+}
+
+/* 헤더 avatar 진입 */
+.header-avatar {
+  animation: avatar-pop 0.35s cubic-bezier(0.34, 1.56, 0.64, 1) both;
+}
+
+@keyframes avatar-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* 로더 스피너 */
+.loader-spinner {
+  animation: spin 0.7s linear infinite;
+}
+
+/* 온라인 dot 펄스 */
+.status-dot.online {
+  animation: online-pulse 2s ease-in-out infinite;
+}
+
+@keyframes online-pulse {
+
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(61, 186, 110, 0.4);
+  }
+
+  50% {
+    box-shadow: 0 0 0 5px rgba(61, 186, 110, 0);
+  }
+}
+
+/* primary-cta 화살표 이동 */
+.primary-cta svg {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.primary-cta:hover svg {
+  transform: translateX(4px);
+}
+
+/* 날짜 구분선 fade */
+.date-divider {
+  animation: fade-in 0.3s ease both;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
 
 /* ── 반응형 ── */
 @media (max-width: 768px) {
-  .chat-page-container { padding: 0; margin: 0; height: calc(100vh - 60px); }
-  .chat-shell { border-radius: 0; border: none; }
-  .mobile-hidden { display: none !important; }
-  .rooms-sidebar { width: 100%; }
+  .chat-page-container {
+    padding: 0;
+    margin: 0;
+    height: calc(100vh - 60px);
+  }
+
+  .chat-shell {
+    border-radius: 0;
+    border: none;
+  }
+
+  .mobile-hidden {
+    display: none !important;
+  }
+
+  .rooms-sidebar {
+    width: 100%;
+  }
+
+  .messages-area {
+    padding: 20px 16px 8px;
+  }
+
+  .chat-input-area {
+    padding: 12px 16px 20px;
+  }
+
+  .message-bubble-wrap {
+    max-width: 85%;
+  }
 }
 </style>

@@ -6,6 +6,11 @@ import PostView from '../views/PostView.vue'
 import PostCreateView from '../views/PostCreateView.vue'
 import CommunityView from '../views/CommunityView.vue'
 import { useAuthStore } from '../stores/auth'
+import TermsofServiceView from '@/views/TermsofServiceView.vue'
+import NoticeView from '@/views/NoticeView.vue'
+import PrivacyPolicyView from '@/views/PrivacyPolicyView.vue'
+import ContactView from '@/views/ContactView.vue'
+import PartnershipView from '@/views/PartnershipView.vue'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
@@ -19,17 +24,9 @@ const router = createRouter({
     { path: '/posts', name: 'posts', component: PostView },
     { path: '/posts/create', name: 'post-create', component: PostCreateView, meta: { requiresAuth: true } },
     { path: '/community', name: 'community', component: CommunityView },
-    {
-      path: '/community/create',
-      name: 'community-create',
-      component: () => import('../views/CommunityCreateView.vue'),
-      meta: { requiresAuth: true },
-    },
-    {
-      path: '/community/:id',
-      name: 'community-detail',
-      component: () => import('../views/CommunityDetailView.vue'),
-    },
+    { path: '/privacy', name: 'privacy', component: PrivacyPolicyView },
+    { path: '/terms', name: 'terms', component: TermsofServiceView },
+    { path: '/notice', name: 'notice', component: NoticeView },
 
     // 인증 관련
     {
@@ -77,6 +74,13 @@ const router = createRouter({
       name: 'faq',
       component: () => import('../views/AiChatView.vue'),
     },
+    {
+      path: '/frequently',
+      component: () => import('../views/FrequentlyView.vue'),
+    },
+    { path: '/contact', name: 'contact', component: ContactView },
+    { path: '/partnership', name: 'partnership', component: PartnershipView },
+    { path: '/about', name: 'About', component: () => import('@/views/AboutView.vue') },
 
     // 관리자 전용
     {
@@ -109,6 +113,12 @@ const router = createRouter({
       component: () => import('../views/ContestFormView.vue'),
       meta: { requiresAuth: true, requiresAdmin: true },
     },
+    {
+      path: '/notice/:id',
+      name: 'NoticeDetail',
+      component: () => import('@/views/NoticeDetailView.vue')
+    },
+
   ],
 })
 
