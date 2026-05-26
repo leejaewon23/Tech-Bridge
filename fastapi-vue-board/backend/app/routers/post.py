@@ -59,7 +59,7 @@ async def get_posts(
             "author_id": post.author_id,
             "author_name": username,
             "view_count": post.view_count,
-            "like_count": like_count or 0,   # ← 실제 좋아요 수 포함
+            "like_count": like_count or 0,
             "created_at": post.created_at,
             "updated_at": post.updated_at,
         }
@@ -73,6 +73,20 @@ async def get_popular_posts(db: AsyncSession = Depends(get_db)):
     query = select(Post).order_by(desc(Post.view_count)).limit(10)
     result = await db.execute(query)
     return result.scalars().all()
+
+
+# 인기 게시글 조회 (좋아요 기준)
+@router.get("/like_count", response_model=List[PostResponse])
+async def get_like_posts(db: AsyncSession = Depends(get_db)):
+    query = (
+        select(Post, func.count(PostLike.post_id).label("like_count"))
+        .outerjoin(PostLike, Post.id == PostLike.post_id)
+        .group_by(Post.id)
+        .order_by(desc("like_count"))
+        .limit(10)
+    )
+    result = await db.execute(query)
+    return [row[0] for row in result.all()]
 
 
 # 2. 상세 조회 (GET)
