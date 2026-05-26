@@ -209,6 +209,9 @@ export default {
     },
   },
 
+  mounted() {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  },
   async created() {
     await Promise.all([
       this.fetchPost(),

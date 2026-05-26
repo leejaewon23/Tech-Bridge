@@ -9,6 +9,9 @@ import { useAuthStore } from '../stores/auth'
 
 const router = createRouter({
   history: createWebHistory(import.meta.env.BASE_URL),
+  scrollBehavior() {
+    return { top: 0 }
+  },
   routes: [
     { path: '/', name: 'home', component: HomeView },
     { path: '/jobs', name: 'jobs', component: JobListView },
@@ -45,7 +48,6 @@ const router = createRouter({
       path: '/admin/register',
       name: 'admin-register',
       component: () => import('../views/AdminRegisterView.vue'),
-      meta: { guestOnly: true },
     },
     {
       path: '/profile',

@@ -143,6 +143,36 @@
             </div>
           </section>
 
+          <section v-if="user?.role !== 'admin'" class="double-shell settings-section promote-section">
+            <div class="double-core section-core">
+              <h2 class="section-title">관리자 승격</h2>
+              <p class="promote-desc">관리자 코드를 입력하면 현재 계정을 관리자로 승격할 수 있습니다.</p>
+              <form @submit.prevent="handlePromote" class="settings-form">
+                <div class="form-group">
+                  <label>관리자 코드</label>
+                  <div class="input-wrapper">
+                    <input
+                      v-model="promoteSecret"
+                      :type="showPromoteSecret ? 'text' : 'password'"
+                      placeholder="관리자 코드를 입력하세요"
+                      :class="{ error: promoteError }"
+                    />
+                    <button type="button" class="toggle-pw" @click="showPromoteSecret = !showPromoteSecret">
+                      <EyeIcon :open="showPromoteSecret" />
+                    </button>
+                  </div>
+                  <p class="field-hint">⚠️ .env 파일의 ADMIN_SECRET 값을 입력하세요.</p>
+                </div>
+                <p v-if="promoteError" class="error-msg">{{ promoteError }}</p>
+                <p v-if="promoteSuccess" class="success-msg">{{ promoteSuccess }}</p>
+                <button type="submit" class="btn-save btn-promote" :disabled="promoteLoading">
+                  <span v-if="promoteLoading" class="spinner-sm"></span>
+                  <span v-else>관리자로 승격하기</span>
+                </button>
+              </form>
+            </div>
+          </section>
+
           <section class="double-shell settings-section">
             <div class="double-core section-core">
               <div class="scrap-head">
@@ -320,6 +350,33 @@ async function handleChangePassword() {
     pwError.value = err.response?.data?.detail || '비밀번호 변경에 실패했습니다'
   } finally {
     pwLoading.value = false
+  }
+}
+
+// ── 관리자 승격
+const promoteSecret = ref('')
+const showPromoteSecret = ref(false)
+const promoteLoading = ref(false)
+const promoteSuccess = ref('')
+const promoteError = ref('')
+
+async function handlePromote() {
+  promoteSuccess.value = ''
+  promoteError.value = ''
+  if (!promoteSecret.value) {
+    promoteError.value = '관리자 코드를 입력해주세요'
+    return
+  }
+  promoteLoading.value = true
+  try {
+    await authStore.promoteToAdmin(user.value.email, promoteSecret.value)
+    await authStore.fetchMe()
+    promoteSuccess.value = '관리자로 승격되었습니다!'
+    promoteSecret.value = ''
+  } catch (e) {
+    promoteError.value = e.response?.data?.detail || '승격에 실패했습니다. 관리자 코드를 확인해주세요.'
+  } finally {
+    promoteLoading.value = false
   }
 }
 
@@ -863,6 +920,29 @@ export default { components: { EyeIcon } }
 
 .btn-save:hover:not(:disabled) { transform: translateY(-1px); }
 .btn-save:disabled { opacity: 0.6; cursor: not-allowed; }
+
+.promote-section .double-core {
+  border: 1px solid rgba(230, 143, 0, 0.2);
+  background: linear-gradient(180deg, rgba(255, 252, 245, 0.95), rgba(255, 248, 235, 0.88));
+}
+
+.promote-desc {
+  font-size: 0.9rem;
+  color: var(--color-muted);
+  margin-bottom: 16px;
+  line-height: 1.6;
+}
+
+.field-hint {
+  font-size: 0.78rem;
+  color: #c47a00;
+  margin-top: 2px;
+}
+
+.btn-promote {
+  background: linear-gradient(135deg, #7b3f00, #c47a00);
+  box-shadow: 0 8px 24px -12px rgba(196, 122, 0, 0.6);
+}
 
 .spinner-sm {
   width: 16px;

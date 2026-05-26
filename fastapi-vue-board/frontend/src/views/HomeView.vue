@@ -125,82 +125,88 @@
       </div>
 
       <div class="dashboard-grid">
+
+        <!-- 최근 게시글 -->
         <article class="double-shell panel panel-posts reveal" style="--index: 1">
           <div class="double-core panel-core">
             <div class="panel-header">
               <div>
-                <span class="panel-kicker">Community</span>
+                <span class="panel-kicker">Posts</span>
                 <h3>최근 게시글</h3>
               </div>
-              <RouterLink to="/posts" class="panel-link">게시판 더보기</RouterLink>
+              <RouterLink to="/posts" class="panel-link">더보기</RouterLink>
             </div>
-
-            <div class="post-list">
-              <article v-for="post in recentPosts" :key="post.id" class="feed-card">
-                <div class="feed-meta">
-                  <div class="post-author-wrap">
-                    <div class="post-avatar" :style="{ background: post.avatarColor }">
-                      {{ post.author[0] }}
-                    </div>
-                    <div>
-                      <strong>{{ post.author }}</strong>
-                      <span>{{ post.category }}</span>
-                    </div>
+            <div class="card-list">
+              <article
+                v-for="post in recentPosts" :key="post.id"
+                class="item-card clickable"
+                @click="goToPost(post.id)"
+              >
+                <div class="item-top">
+                  <div class="author-row">
+                    <div class="avatar-sm" :style="{ background: post.avatarColor }">{{ post.author[0] }}</div>
+                    <span class="author-name">{{ post.author }}</span>
+                    <span v-if="post.category" class="cat-chip">{{ post.category }}</span>
                   </div>
-                  <time>{{ post.time }}</time>
+                  <time class="item-time">{{ post.time }}</time>
                 </div>
-                <h4>{{ post.title }}</h4>
-                <p>{{ post.content }}</p>
-                <div class="tag-row">
-                  <span v-for="tag in post.tags" :key="tag" class="chip">#{{ tag }}</span>
-                </div>
-                <div class="feed-footer">
-                  <span>좋아요 {{ post.likes }}</span>
-                  <span>댓글 {{ post.comments }}</span>
+                <h4 class="item-title">{{ post.title }}</h4>
+                <div class="item-footer">
+                  <span class="stat-item">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                    {{ post.likes }}
+                  </span>
+                  <span class="stat-item">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                    {{ post.comments }}
+                  </span>
                 </div>
               </article>
+              <div v-if="!recentPosts.length" class="empty-state">게시글을 불러오는 중입니다.</div>
             </div>
           </div>
         </article>
 
+        <!-- 채용 공고 -->
         <article class="double-shell panel panel-jobs reveal" style="--index: 2">
           <div class="double-core panel-core">
             <div class="panel-header">
               <div>
                 <span class="panel-kicker">Jobs</span>
-                <h3>추천 채용 공고</h3>
+                <h3>추천 채용</h3>
               </div>
-              <RouterLink to="/jobs" class="panel-link">채용 더보기</RouterLink>
+              <RouterLink to="/jobs" class="panel-link">더보기</RouterLink>
             </div>
-
-            <div class="job-list">
-              <article v-for="job in jobPostings" :key="job.id" class="feed-card job-card">
-                <div class="brand-row">
-                  <div class="brand-logo">
-                    <img :src="job.logo" :alt="`${job.company} 로고`" loading="lazy" decoding="async" @error="handleImgError" />
+            <div class="card-list">
+              <article
+                v-for="job in jobPostings" :key="job.id"
+                class="item-card job-item clickable"
+                @click="goToJob(job)"
+              >
+                <div class="item-top">
+                  <div class="company-badge">{{ (job.company || '?')[0] }}</div>
+                  <div class="company-info">
+                    <strong class="company-name">{{ job.company }}</strong>
+                    <span class="job-title-text">{{ job.title }}</span>
                   </div>
-                  <div>
-                    <div class="brand-head">
-                      <strong>{{ job.company }}</strong>
-                      <span v-if="job.isNew" class="mini-badge">NEW</span>
-                    </div>
-                    <p>{{ job.title }}</p>
-                  </div>
+                  <span class="dday-badge" :class="{ urgent: job.dday !== '마감' && job.dday <= 3 }">
+                    D-{{ job.dday }}
+                  </span>
                 </div>
-                <div class="tag-row">
+                <div class="job-meta-row">
+                  <span v-if="job.location" class="meta-tag">📍 {{ job.location }}</span>
+                  <span v-if="job.experience" class="meta-tag">{{ job.experience }}</span>
+                </div>
+                <div v-if="job.tags.length" class="chip-row">
                   <span v-for="tag in job.tags" :key="tag" class="chip chip-dark">{{ tag }}</span>
                 </div>
-                <div class="detail-row">
-                  <span>{{ job.location }}</span>
-                  <span>{{ job.salary }}</span>
-                  <span>{{ job.experience }}</span>
-                  <strong>D-{{ job.dday }}</strong>
-                </div>
               </article>
+              <div v-if="!jobPostings.length" class="empty-state">채용공고를 불러오는 중입니다.</div>
             </div>
           </div>
         </article>
 
+        <!-- 공모전 -->
         <article class="double-shell panel panel-contests reveal" style="--index: 3">
           <div class="double-core panel-core">
             <div class="panel-header">
@@ -208,37 +214,81 @@
                 <span class="panel-kicker">Contests</span>
                 <h3>이번 주 공모전</h3>
               </div>
-              <RouterLink to="/contests" class="panel-link">공모전 더보기</RouterLink>
+              <RouterLink to="/contests" class="panel-link">더보기</RouterLink>
             </div>
-
-            <div class="contest-list">
-              <article v-for="contest in contests" :key="contest.id" class="feed-card contest-card">
-                <div class="brand-row">
-                  <div class="brand-logo">
-                    <img :src="contest.logo" :alt="`${contest.company} 로고`" loading="lazy" decoding="async" @error="handleImgError" />
+            <div class="card-list">
+              <article
+                v-for="contest in contests" :key="contest.id"
+                class="item-card contest-item clickable"
+                @click="goToContest(contest)"
+              >
+                <div class="item-top">
+                  <div class="company-badge contest-badge">{{ (contest.company || '?')[0] }}</div>
+                  <div class="company-info">
+                    <strong class="company-name">{{ contest.company }}</strong>
+                    <span class="job-title-text">{{ contest.title }}</span>
                   </div>
-                  <div>
-                    <div class="brand-head">
-                      <strong>{{ contest.company }}</strong>
-                      <span v-if="contest.isNew" class="mini-badge">HOT</span>
-                    </div>
-                    <p>{{ contest.title }}</p>
-                  </div>
+                  <span class="dday-badge" :class="{ urgent: contest.dday !== '마감' && contest.dday <= 3 }">
+                    D-{{ contest.dday }}
+                  </span>
                 </div>
-                <div class="tag-row">
+                <div class="job-meta-row">
+                  <span class="prize-tag">🏆 {{ contest.prize }}</span>
+                </div>
+                <div v-if="contest.tags.length" class="chip-row">
                   <span v-for="tag in contest.tags" :key="tag" class="chip">{{ tag }}</span>
                 </div>
-                <div class="detail-row">
-                  <span>총상금 {{ contest.prize }}</span>
-                  <span>D-{{ contest.dday }}</span>
-                  <span>{{ contest.participants }}명 참여</span>
-                </div>
               </article>
+              <div v-if="!contests.length" class="empty-state">공모전을 불러오는 중입니다.</div>
             </div>
           </div>
         </article>
 
-        <aside class="double-shell panel panel-brief reveal" style="--index: 4">
+        <!-- 커뮤니티 -->
+        <article class="double-shell panel panel-community reveal" style="--index: 4">
+          <div class="double-core panel-core">
+            <div class="panel-header">
+              <div>
+                <span class="panel-kicker">Community</span>
+                <h3>커뮤니티 글</h3>
+              </div>
+              <RouterLink to="/community" class="panel-link">더보기</RouterLink>
+            </div>
+            <div class="community-grid">
+              <article
+                v-for="post in communityPosts" :key="post.id"
+                class="item-card community-item clickable"
+                @click="goToCommunity(post.id)"
+              >
+                <div class="item-top">
+                  <span class="cat-chip">{{ post.categoryLabel }}</span>
+                  <time class="item-time">{{ post.time }}</time>
+                </div>
+                <h4 class="item-title">{{ post.title }}</h4>
+                <p v-if="post.content" class="item-preview">{{ post.content }}</p>
+                <div class="item-footer">
+                  <div class="author-row-sm">
+                    <div class="avatar-sm" :style="{ background: post.avatarColor }">{{ post.author[0] }}</div>
+                    <span class="author-name">{{ post.author }}</span>
+                  </div>
+                  <div class="stat-row">
+                    <span class="stat-item">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>
+                      {{ post.like_count || 0 }}
+                    </span>
+                    <span class="stat-item">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+                      {{ post.comment_count || 0 }}
+                    </span>
+                  </div>
+                </div>
+              </article>
+              <div v-if="!communityPosts.length" class="empty-state community-empty">커뮤니티 글을 불러오는 중입니다.</div>
+            </div>
+          </div>
+        </article>
+
+        <aside class="double-shell panel panel-brief reveal" style="--index: 5">
           <div class="double-core panel-core brief-core">
             <div class="panel-header">
               <div>
@@ -287,6 +337,7 @@ const popularTags = ['JWT 인증', 'DB 설계', 'React CRUD', '백엔드 채용'
 const recentPosts = ref([])
 const jobPostings = ref([])
 const contests = ref([])
+const communityPosts = ref([])
 
 const heroMetrics = computed(() => [
   { label: '오늘 열린 포지션', value: jobPostings.value.length || '0', detail: '백엔드와 프론트엔드 중심으로 빠르게 갱신' },
@@ -314,40 +365,70 @@ const quickBriefs = [
 
 const fetchHomeData = async () => {
   try {
-    // 1. 최근/인기 게시글 가져오기
-    const postRes = await api.get('/posts/popular')
+    // 1. 최근 게시글 (author_name + like_count 포함 엔드포인트)
+    const postRes = await api.get('/posts/', { params: { limit: 3 } })
     recentPosts.value = postRes.data.slice(0, 3).map(post => ({
       ...post,
       author: post.author_name || '익명',
-      avatarColor: `hsl(${Math.random() * 360}, 70%, 90%)`,
+      avatarColor: `hsl(${(post.id * 137) % 360}, 60%, 88%)`,
       category: post.job_category || '자유',
       time: timeAgo(post.created_at),
-      likes: post.view_count, // 임시로 조회수를 좋아요처럼 표시하거나, 실제 필드가 있다면 교체
-      comments: 0, // 실제 댓글 수 필드가 있다면 연동
-      tags: [post.job_category || '개발'],
+      likes: post.like_count || 0,
+      comments: 0,
+      tags: [post.job_category].filter(Boolean),
     }))
 
-    // 2. 채용 공고 가져오기
-    const jobRes = await api.get('/jobs', { params: { limit: 3 } })
-    jobPostings.value = jobRes.data.map(job => ({
+    // 2. 채용 공고 (실제 모델 필드에 맞게 매핑)
+    const jobRes = await api.get('/jobs/', { params: { limit: 3 } })
+    jobPostings.value = jobRes.data.slice(0, 3).map(job => ({
       ...job,
-      logo: job.logo_url || 'https://via.placeholder.com/100', // 로고 URL 필드 확인 필요
-      isNew: true, // 로직에 따라 설정
+      logo: null,
+      isNew: job.created_at
+        ? Date.now() - new Date(job.created_at).getTime() < 1000 * 60 * 60 * 24 * 7
+        : false,
+      location: job.region || '지역 미정',
+      tags: [job.job_category, job.experience].filter(Boolean),
       dday: calculateDDay(job.deadline),
     }))
 
-    // 3. 공모전 가져오기
-    const contestRes = await api.get('/contests', { params: { limit: 3 } })
-    contests.value = contestRes.data.map(c => ({
+    // 3. 공모전 (실제 모델 필드에 맞게 매핑)
+    const contestRes = await api.get('/contests/', { params: { limit: 3 } })
+    contests.value = contestRes.data.slice(0, 3).map(c => ({
       ...c,
-      logo: c.poster_url || 'https://via.placeholder.com/100',
-      isNew: true,
+      logo: null,
+      company: c.organizer || '주최 미정',
+      isNew: c.created_at
+        ? Date.now() - new Date(c.created_at).getTime() < 1000 * 60 * 60 * 24 * 7
+        : false,
+      tags: [c.category, c.target].filter(Boolean),
+      prize: c.prize || '상금 미정',
       dday: calculateDDay(c.deadline),
-      participants: 0, // 실제 필드 연동 필요
+    }))
+
+    // 4. 커뮤니티 최근 글
+    const communityRes = await api.get('/community/', { params: { limit: 4 } })
+    const categoryLabel = { job: '직무별', career: '커리어', project: '프로젝트 공유' }
+    communityPosts.value = communityRes.data.slice(0, 4).map(c => ({
+      ...c,
+      author: c.author_name || '익명',
+      avatarColor: `hsl(${(c.id * 97) % 360}, 60%, 88%)`,
+      time: timeAgo(c.created_at),
+      categoryLabel: categoryLabel[c.category] || c.category,
     }))
   } catch (err) {
     console.error('홈 데이터 로딩 실패:', err)
   }
+}
+
+const goToPost = (id) => router.push(`/posts/${id}`)
+const goToCommunity = (id) => router.push(`/community/${id}`)
+const goToJob = (job) => {
+  if (job.external_url) window.open(job.external_url, '_blank', 'noopener')
+  else router.push(`/jobs/${job.id}`)
+}
+const goToContest = (contest) => {
+  if (contest.external_url) window.open(contest.external_url, '_blank', 'noopener')
+  else router.push(`/contests/${contest.id}`)
 }
 
 const handleSearch = () => {
@@ -694,13 +775,252 @@ onBeforeUnmount(() => {
 }
 
 .signal-list,
-.post-list,
-.job-list,
-.contest-list,
 .brief-list {
   display: grid;
   gap: 0.95rem;
   margin-top: 1.15rem;
+}
+
+/* ── 공통 카드 리스트 */
+.card-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  margin-top: 1.1rem;
+}
+
+.item-card {
+  padding: 0.95rem 1rem;
+  border-radius: 1.1rem;
+  border: 1px solid rgba(90, 72, 55, 0.08);
+  background: rgba(255, 255, 255, 0.7);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.item-card:hover {
+  border-color: rgba(126, 90, 65, 0.2);
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 8px 28px -12px rgba(94, 76, 60, 0.22);
+  transform: translateY(-1px);
+}
+
+.item-top {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 0.55rem;
+}
+
+.item-title {
+  font-size: 0.97rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  word-break: keep-all;
+}
+
+.item-preview {
+  margin-top: 0.4rem;
+  font-size: 0.85rem;
+  color: var(--color-muted);
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.item-time {
+  margin-left: auto;
+  font-size: 0.78rem;
+  color: #aaa;
+  white-space: nowrap;
+}
+
+.item-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 0.65rem;
+  gap: 0.5rem;
+}
+
+.author-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex: 1;
+  min-width: 0;
+}
+
+.author-row-sm {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.stat-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.stat-item {
+  display: flex;
+  align-items: center;
+  gap: 0.28rem;
+  font-size: 0.82rem;
+  color: var(--color-muted);
+}
+
+.avatar-sm {
+  width: 1.65rem;
+  height: 1.65rem;
+  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #5d4a38;
+  flex-shrink: 0;
+}
+
+.author-name {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 7rem;
+}
+
+.cat-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  background: rgba(196, 142, 102, 0.12);
+  color: var(--color-accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+/* ── 채용 / 공모전 카드 */
+.company-badge {
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.7rem;
+  background: linear-gradient(135deg, rgba(196, 142, 102, 0.18), rgba(255, 255, 255, 0.9));
+  border: 1px solid rgba(196, 142, 102, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--color-accent);
+  flex-shrink: 0;
+}
+
+.contest-badge {
+  background: linear-gradient(135deg, rgba(100, 80, 180, 0.1), rgba(255, 255, 255, 0.9));
+  border-color: rgba(100, 80, 180, 0.18);
+  color: #6450b4;
+}
+
+.company-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.company-name {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--color-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.job-title-text {
+  font-size: 0.82rem;
+  color: var(--color-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.job-meta-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+  margin-top: 0.55rem;
+}
+
+.meta-tag, .prize-tag {
+  font-size: 0.78rem;
+  color: var(--color-muted);
+}
+
+.dday-badge {
+  margin-left: auto;
+  padding: 0.22rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(49, 40, 33, 0.07);
+  color: var(--color-ink);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.dday-badge.urgent {
+  background: rgba(200, 60, 40, 0.1);
+  color: #c03828;
+}
+
+.new-badge {
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(46, 125, 50, 0.1);
+  color: #2e7d32;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.hot-badge {
+  padding: 0.2rem 0.5rem;
+  border-radius: 999px;
+  background: rgba(200, 60, 40, 0.1);
+  color: #c03828;
+  font-size: 0.7rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.chip-row {
+  display: flex;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+  margin-top: 0.55rem;
+}
+
+.empty-state {
+  padding: 1.4rem;
+  text-align: center;
+  font-size: 0.88rem;
+  color: #b8b1a6;
+  border: 1px dashed rgba(90, 72, 55, 0.12);
+  border-radius: 1rem;
 }
 
 .signal-item {
@@ -846,76 +1166,14 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.feed-card {
-  padding: 1rem;
-  border-radius: 1.35rem;
-  border: 1px solid rgba(90, 72, 55, 0.08);
-  background: rgba(255, 255, 255, 0.65);
-}
-
-.feed-card:hover {
-  border-color: rgba(126, 90, 65, 0.22);
-  box-shadow: 0 18px 50px -32px rgba(94, 76, 60, 0.34);
-}
-
-.feed-meta,
-.feed-footer,
-.brand-row,
-.detail-row,
-.brand-head,
-.post-author-wrap {
-  display: flex;
-  align-items: center;
-}
-
-.feed-meta,
-.feed-footer,
-.detail-row {
-  justify-content: space-between;
-  gap: 0.75rem;
-}
-
-.post-author-wrap,
-.brand-row {
-  gap: 0.85rem;
-  align-items: flex-start;
-}
-
-.feed-meta strong,
-.brand-head strong {
-  color: var(--color-ink);
-  font-size: 0.95rem;
-}
-
-.feed-meta span,
-.feed-meta time,
-.post-author-wrap span,
-.detail-row span,
-.feed-footer span {
-  color: var(--color-muted);
-  font-size: 0.85rem;
-}
-
-.feed-card h4,
-.brand-row p {
-  margin-top: 0.8rem;
-}
-
-.tag-row {
-  display: flex;
-  gap: 0.55rem;
-  flex-wrap: wrap;
-  margin-top: 0.9rem;
-}
-
 .chip {
   display: inline-flex;
   align-items: center;
-  padding: 0.48rem 0.7rem;
+  padding: 0.3rem 0.65rem;
   border-radius: 999px;
   background: rgba(196, 142, 102, 0.12);
   color: var(--color-accent);
-  font-size: 0.8rem;
+  font-size: 0.75rem;
   font-weight: 600;
 }
 
@@ -924,52 +1182,35 @@ onBeforeUnmount(() => {
   color: var(--color-ink);
 }
 
-.feed-footer,
-.detail-row {
-  margin-top: 0.95rem;
-  flex-wrap: wrap;
+.clickable {
+  cursor: pointer;
 }
 
-.detail-row strong {
-  color: var(--color-accent);
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
+.panel-community {
+  grid-column: span 2;
 }
 
-.post-avatar,
-.brand-logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  overflow: hidden;
+.community-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.1rem;
 }
 
-.post-avatar {
-  width: 2.75rem;
-  height: 2.75rem;
-  border-radius: 999px;
-  color: #5d4a38;
-  font-size: 0.95rem;
-  font-weight: 700;
+.community-empty {
+  grid-column: span 2;
 }
 
-.brand-logo {
-  width: 3rem;
-  height: 3rem;
-  border-radius: 0.9rem;
-  background: rgba(255, 255, 255, 0.82);
-  border: 1px solid rgba(88, 70, 53, 0.08);
-}
-
-.brand-logo img {
-  width: 74%;
-  height: 74%;
-  object-fit: contain;
-}
-
-.logo-fallback {
-  background: linear-gradient(135deg, rgba(196, 142, 102, 0.18), rgba(255, 255, 255, 0.8));
+@media (max-width: 768px) {
+  .panel-community {
+    grid-column: span 1;
+  }
+  .community-grid {
+    grid-template-columns: 1fr;
+  }
+  .community-empty {
+    grid-column: span 1;
+  }
 }
 
 .brief-core {

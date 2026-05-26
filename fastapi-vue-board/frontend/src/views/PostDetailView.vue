@@ -180,6 +180,9 @@ export default {
       );
     }
   },
+  mounted() {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  },
   async created() {
     await this.fetchPostDetail();
     await this.fetchCurrentUser();
