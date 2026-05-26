@@ -31,7 +31,7 @@
                 <div class="channel-icon" aria-hidden="true">📋</div>
                 <h3>FAQ</h3>
                 <p>자주 묻는 질문을 먼저 확인해 보세요</p>
-                <router-link to="/question" class="faq-link">FAQ 바로가기 →</router-link>
+                <router-link to="/frequently" class="faq-link">FAQ 바로가기 →</router-link>
             </div>
         </div>
 

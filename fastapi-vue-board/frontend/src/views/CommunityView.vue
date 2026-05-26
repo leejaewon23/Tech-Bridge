@@ -1,9 +1,14 @@
 <template>
   <div class="community-page-wrapper">
     <header class="community-header reveal">
-      <p class="subtitle">COMMUNITY</p>
-      <h1 class="title">💬 커뮤니티</h1>
-      <h3>개발자들과 소통하고 지식을 나누세요</h3>
+      <div class="header-left">
+        <p class="subtitle">COMMUNITY</p>
+        <h1 class="title">💬 커뮤니티</h1>
+        <h3>개발자들과 소통하고 지식을 나누세요</h3>
+      </div>
+      <button class="write-btn" @click="goToCreate">
+        <i class="fas fa-pen"></i> 글쓰기
+      </button>
     </header>
 
     <main class="page-main">
@@ -19,9 +24,6 @@
             <span class="divider">|</span>
             <span :class="{ active: currentSort === 'popular' }" @click="currentSort = 'popular'">인기순</span>
           </div>
-          <button class="write-btn" @click="goToCreate">
-            <i class="fas fa-pen"></i> 글쓰기
-          </button>
         </div>
       </div>
 
@@ -124,7 +126,7 @@
           <div class="side-card reveal">
             <h3 class="side-title">📢 공지사항</h3>
             <ul class="notice-list">
-              <li v-for="notice in notices" :key="notice.id" class="notice-item">
+              <li v-for="notice in notices.slice(0, 5)" :key="notice.id" class="notice-item">
                 <span class="notice-text">{{ notice.title }}</span>
                 <span class="notice-date">{{ notice.date }}</span>
               </li>
@@ -138,8 +140,13 @@
 
 <script>
 import axios from 'axios';
+import { useNotices } from '@/composables/useNotices';
 
 export default {
+  setup() {
+    const { notices } = useNotices();
+    return { notices };
+  },
   data() {
     return {
       posts: [],
@@ -160,12 +167,6 @@ export default {
         career:  '#10b981',
         project: '#f59e0b',
       },
-
-      notices: [
-        { id: 1, title: '커뮤니티 이용규칙 업데이트 안내', date: '04.10' },
-        { id: 2, title: '4월 이벤트: 베스트 게시글 시상',   date: '04.05' },
-        { id: 3, title: '서버 점검 안내 (4/20 02:00~04:00)', date: '04.01' },
-      ],
     };
   },
 
@@ -266,8 +267,12 @@ export default {
   max-width: 1440px;
   margin: 0 auto;
   padding: 60px 40px 40px;
-  text-align: left;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  position: relative;
 }
+
 .community-header .subtitle {
   color: #a68b6a;
   font-weight: 700;
@@ -278,11 +283,6 @@ export default {
   font-weight: 800;
   color: #1a1a1a;
   margin-bottom: 8px;
-}
-.community-header h3 {
-  font-size: 15px;
-  color: #888;
-  font-weight: 500;
 }
 
 .page-main {
@@ -337,6 +337,9 @@ export default {
 .sort-options span.active { color: #5d4037; }
 .sort-options .divider { color: #ddd; cursor: default; }
 .write-btn {
+  position: absolute;
+  right: 40px;
+  bottom: 60px;
   display: flex;
   align-items: center;
   gap: 8px;

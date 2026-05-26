@@ -565,6 +565,7 @@ async function handleRegister() {
   font-size: 12px;
   color: #c47a00;
   margin-top: 0;
+  margin-bottom: -10px;
 }
 
 .error-msg {
