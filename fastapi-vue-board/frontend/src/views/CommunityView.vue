@@ -31,14 +31,14 @@
 
           <!-- 카테고리 카드 -->
           <section class="reveal">
-            <h2 class="section-title">📋 게시판 카테고리</h2>
+            <h2 class="section-title">📋 커뮤니티 카테고리</h2>
             <div class="category-grid">
               <div
                 v-for="cat in categoryCards"
                 :key="cat.id"
                 class="category-card"
                 :class="{ active: selectedCategory === cat.id }"
-                @click="selectedCategory = cat.id"
+                @click="selectedCategory = selectedCategory === cat.id ? null : cat.id"
               >
                 <div class="icon-box" :style="{ backgroundColor: cat.color + '18' }">
                   <span class="cat-icon-text">{{ cat.icon }}</span>
@@ -47,16 +47,13 @@
                   <h3 class="cat-name">{{ cat.name }}</h3>
                   <span class="cat-count">{{ getCategoryCount(cat.id) }}개</span>
                 </div>
-                <div class="card-action">
-                  <button class="apply-btn">게시글 보기</button>
-                </div>
               </div>
             </div>
           </section>
 
           <!-- 게시글 목록 -->
           <section class="reveal" style="margin-top: 40px;">
-            <h2 class="section-title">📝 게시글 목록</h2>
+            <h2 class="section-title">📝 커뮤니티 글</h2>
 
             <div v-if="loading" class="loading-state">불러오는 중...</div>
 
@@ -66,32 +63,38 @@
 
             <div v-else class="post-list">
               <div
-                v-for="post in sortedPosts"
+                v-for="(post, index) in sortedPosts"
                 :key="post.id"
-                class="post-card"
+                class="post-item"
                 @click="goToDetail(post.id)"
               >
-                <div class="post-card-body">
-                  <div class="post-card-top">
-                    <span class="category-badge" :style="{ color: getCatColor(post.category) }">
-                      {{ categoryLabel(post.category) }}
-                    </span>
-                    <span class="post-time">{{ formatDate(post.created_at) }}</span>
-                  </div>
-                  <h3 class="post-title">{{ post.title }}</h3>
-                  <p class="post-preview">{{ post.content }}</p>
-                  <div class="post-footer">
-                    <span class="post-author">
-                      {{ post.is_anonymous ? '익명' : (post.author_name || `User_${post.owner_id}`) }}
-                    </span>
-                    <div class="post-stats">
-                      <span>❤️ {{ post.like_count }}</span>
-                      <span>💬 {{ post.comment_count }}</span>
-                    </div>
-                  </div>
+                <div class="post-id-section">
+                  <span class="post-number">{{ index + 1 }}</span>
                 </div>
-                <div class="card-action">
-                  <button class="apply-btn">게시글 보기</button>
+
+                <div class="post-main-section">
+                  <h3 class="post-title">{{ post.title }}</h3>
+                  <p class="post-author">{{ post.is_anonymous ? '익명' : (post.author_name || `User_${post.owner_id}`) }}</p>
+                  <p class="post-excerpt">{{ post.content }}</p>
+                </div>
+
+                <div class="post-meta-section">
+                  <div class="meta-item">
+                    <span class="label">카테고리</span>
+                    <span class="value highlighted">{{ categoryLabel(post.category) }}</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="label">좋아요</span>
+                    <span class="value">❤️ {{ post.like_count }}</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="label">댓글</span>
+                    <span class="value">💬 {{ post.comment_count }}</span>
+                  </div>
+                  <div class="meta-item">
+                    <span class="label">작성일</span>
+                    <span class="value">{{ formatDate(post.created_at) }}</span>
+                  </div>
                 </div>
               </div>
             </div>
@@ -147,9 +150,9 @@ export default {
 
       categoryCards: [
         { id: 'all',     name: '전체보기',          icon: '🌐', color: '#64748b' },
-        { id: 'job',     name: '직무별 게시판',      icon: '💻', color: '#3b82f6' },
-        { id: 'career',  name: '커리어 게시판',      icon: '🚀', color: '#10b981' },
-        { id: 'project', name: '프로젝트 공유 게시판', icon: '🤝', color: '#f59e0b' },
+        { id: 'job',     name: '직무 토크',    icon: '💻', color: '#3b82f6' },
+        { id: 'career',  name: '커리어 토크',  icon: '🚀', color: '#10b981' },
+        { id: 'project', name: '프로젝트 공유', icon: '🤝', color: '#f59e0b' },
       ],
 
       catColors: {
@@ -217,7 +220,7 @@ export default {
     },
 
     categoryLabel(cat) {
-      const map = { job: '직무별', career: '커리어', project: '프로젝트' };
+      const map = { job: '직무 토크', career: '커리어 토크', project: '프로젝트 공유' };
       return map[cat] || cat;
     },
 
@@ -377,7 +380,7 @@ export default {
 }
 
 .section-title {
-  font-size: 18px;
+  font-size: 20px;
   font-weight: 800;
   color: #1a1a1a;
   margin-bottom: 20px;
@@ -426,13 +429,13 @@ export default {
 }
 .cat-icon-text { font-size: 20px; }
 .cat-name {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 800;
   color: #1a1a1a;
   margin-bottom: 6px;
 }
 .cat-count {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   color: #a68b6a;
   background: #fdfaf7;
@@ -445,72 +448,83 @@ export default {
 .post-list {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 15px;
 }
-.post-card {
+.post-item {
+  display: flex;
+  align-items: center;
+  padding: 25px 40px;
   background: white;
-  border-radius: 18px;
-  border: 1px solid #f5f0eb;
-  box-shadow: 0 4px 16px rgba(0,0,0,0.03);
+  border-radius: 24px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: 0.3s;
+  box-shadow: 0 10px 40px rgba(0,0,0,0.03);
 }
-.post-card:hover {
-  transform: translateX(6px);
-  box-shadow: 0 8px 24px rgba(0,0,0,0.07);
+.post-item:hover {
+  transform: translateX(10px);
   background: #fdfaf7;
 }
-.post-card-body { padding: 24px 28px; }
-.post-card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
+.post-id-section {
+  width: 60px;
+  flex-shrink: 0;
 }
-.category-badge {
-  font-size: 12px;
-  font-weight: 700;
+.post-number {
+  font-size: 20px;
+  font-weight: 800;
+  color: #422e26;
 }
-.post-time {
-  font-size: 12px;
-  color: #bbb;
+.post-main-section {
+  flex: 1;
+  padding: 0 20px;
+  overflow: hidden;
 }
 .post-title {
-  font-size: 17px;
+  font-size: 20px;
   font-weight: 700;
   color: #1a1a1a;
-  margin-bottom: 8px;
+  margin-bottom: 6px;
   white-space: nowrap;
-  overflow: hidden;
   text-overflow: ellipsis;
-}
-.post-preview {
-  font-size: 14px;
-  color: #777;
-  line-height: 1.5;
-  margin-bottom: 14px;
   overflow: hidden;
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-}
-.post-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-top: 1px solid #f5f5f5;
-  padding-top: 12px;
 }
 .post-author {
-  font-size: 13px;
-  font-weight: 600;
+  font-size: 14px;
   color: #a68b6a;
+  font-weight: 600;
+  margin-bottom: 4px;
 }
-.post-stats {
+.post-excerpt {
+  font-size: 15px;
+  color: #777;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.post-meta-section {
   display: flex;
-  gap: 14px;
-  font-size: 13px;
-  color: #aaa;
+  gap: 28px;
+  text-align: right;
+  flex-shrink: 0;
+}
+.meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.meta-item .label {
+  font-size: 12px;
+  color: #bbb;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.meta-item .value {
+  font-size: 14px;
+  color: #555;
+  font-weight: 600;
+}
+.meta-item .value.highlighted {
+  color: #5d4037;
 }
 
 .loading-state, .empty-state {

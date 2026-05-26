@@ -24,6 +24,17 @@ const router = createRouter({
     { path: '/posts', name: 'posts', component: PostView },
     { path: '/posts/create', name: 'post-create', component: PostCreateView, meta: { requiresAuth: true } },
     { path: '/community', name: 'community', component: CommunityView },
+    {
+      path: '/community/create',
+      name: 'community-create',
+      component: () => import('../views/CommunityCreateView.vue'),
+      meta: { requiresAuth: true },
+    },
+    {
+      path: '/community/:id',
+      name: 'community-detail',
+      component: () => import('../views/CommunityDetailView.vue'),
+    },
     { path: '/privacy', name: 'privacy', component: PrivacyPolicyView },
     { path: '/terms', name: 'terms', component: TermsofServiceView },
     { path: '/notice', name: 'notice', component: NoticeView },
