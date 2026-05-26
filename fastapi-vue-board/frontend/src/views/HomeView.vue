@@ -325,7 +325,7 @@
 </template>
 
 <script setup>
-import { nextTick, onBeforeUnmount, onMounted, ref, computed } from 'vue'
+import { onBeforeUnmount, onMounted, ref, computed } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import api from '@/api/axios'
 
@@ -363,11 +363,20 @@ const quickBriefs = [
   },
 ]
 
+const logHomeDataError = (label, reason) => {
+  console.error(`홈 ${label} 데이터 로딩 실패:`, reason)
+}
+
 const fetchHomeData = async () => {
-  try {
-    // 1. 최근 게시글 (author_name + like_count 포함 엔드포인트)
-    const postRes = await api.get('/posts/', { params: { limit: 3 } })
-    recentPosts.value = postRes.data.slice(0, 3).map(post => ({
+  const [postResult, jobResult, contestResult, communityResult] = await Promise.allSettled([
+    api.get('/posts/', { params: { limit: 3 } }),
+    api.get('/jobs/', { params: { limit: 3, include_external: false } }),
+    api.get('/contests/', { params: { limit: 3, include_external: false } }),
+    api.get('/community/', { params: { limit: 4 } }),
+  ])
+
+  if (postResult.status === 'fulfilled') {
+    recentPosts.value = postResult.value.data.slice(0, 3).map(post => ({
       ...post,
       author: post.author_name || '익명',
       avatarColor: `hsl(${(post.id * 137) % 360}, 60%, 88%)`,
@@ -377,10 +386,12 @@ const fetchHomeData = async () => {
       comments: 0,
       tags: [post.job_category].filter(Boolean),
     }))
+  } else {
+    logHomeDataError('게시글', postResult.reason)
+  }
 
-    // 2. 채용 공고 (실제 모델 필드에 맞게 매핑)
-    const jobRes = await api.get('/jobs/', { params: { limit: 3 } })
-    jobPostings.value = jobRes.data.slice(0, 3).map(job => ({
+  if (jobResult.status === 'fulfilled') {
+    jobPostings.value = jobResult.value.data.slice(0, 3).map(job => ({
       ...job,
       logo: null,
       isNew: job.created_at
@@ -390,10 +401,12 @@ const fetchHomeData = async () => {
       tags: [job.job_category, job.experience].filter(Boolean),
       dday: calculateDDay(job.deadline),
     }))
+  } else {
+    logHomeDataError('채용공고', jobResult.reason)
+  }
 
-    // 3. 공모전 (실제 모델 필드에 맞게 매핑)
-    const contestRes = await api.get('/contests/', { params: { limit: 3 } })
-    contests.value = contestRes.data.slice(0, 3).map(c => ({
+  if (contestResult.status === 'fulfilled') {
+    contests.value = contestResult.value.data.slice(0, 3).map(c => ({
       ...c,
       logo: null,
       company: c.organizer || '주최 미정',
@@ -404,19 +417,21 @@ const fetchHomeData = async () => {
       prize: c.prize || '상금 미정',
       dday: calculateDDay(c.deadline),
     }))
+  } else {
+    logHomeDataError('공모전', contestResult.reason)
+  }
 
-    // 4. 커뮤니티 최근 글
-    const communityRes = await api.get('/community/', { params: { limit: 4 } })
+  if (communityResult.status === 'fulfilled') {
     const categoryLabel = { job: '직무별', career: '커리어', project: '프로젝트 공유' }
-    communityPosts.value = communityRes.data.slice(0, 4).map(c => ({
+    communityPosts.value = communityResult.value.data.slice(0, 4).map(c => ({
       ...c,
       author: c.author_name || '익명',
       avatarColor: `hsl(${(c.id * 97) % 360}, 60%, 88%)`,
       time: timeAgo(c.created_at),
       categoryLabel: categoryLabel[c.category] || c.category,
     }))
-  } catch (err) {
-    console.error('홈 데이터 로딩 실패:', err)
+  } else {
+    logHomeDataError('커뮤니티', communityResult.reason)
   }
 }
 
@@ -462,10 +477,7 @@ function calculateDDay(deadlineStr) {
 
 let observer
 
-onMounted(async () => {
-  await fetchHomeData()
-  await nextTick()
-
+const initRevealObserver = () => {
   observer = new IntersectionObserver(
     (entries) => {
       entries.forEach((entry) => {
@@ -481,6 +493,11 @@ onMounted(async () => {
   document.querySelectorAll('.reveal').forEach((element) => {
     observer.observe(element)
   })
+}
+
+onMounted(() => {
+  initRevealObserver()
+  fetchHomeData()
 })
 
 onBeforeUnmount(() => {
@@ -1131,6 +1148,7 @@ onBeforeUnmount(() => {
   display: grid;
   grid-template-columns: minmax(0, 1.2fr) minmax(0, 0.8fr);
   gap: 1rem;
+  grid-auto-flow: dense;
   align-items: start;
 }
 
@@ -1187,18 +1205,18 @@ onBeforeUnmount(() => {
 }
 
 .panel-community {
-  grid-column: span 2;
+  grid-column: auto;
 }
 
 .community-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: 1fr;
   gap: 0.75rem;
   margin-top: 1.1rem;
 }
 
 .community-empty {
-  grid-column: span 2;
+  grid-column: auto;
 }
 
 @media (max-width: 768px) {
