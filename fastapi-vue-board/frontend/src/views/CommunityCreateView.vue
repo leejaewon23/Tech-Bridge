@@ -9,7 +9,7 @@
       <form @submit.prevent="submitPost" class="create-form">
         <!-- 카테고리 선택 -->
         <div class="form-group">
-          <label class="form-label">게시판 선택 <span class="required">*</span></label>
+          <label class="form-label">카테고리 선택 <span class="required">*</span></label>
           <div class="category-select-grid">
             <button
               v-for="cat in categories"
@@ -67,7 +67,7 @@
         <div class="form-actions">
           <button type="button" class="cancel-btn" @click="$router.back()">취소</button>
           <button type="submit" class="submit-btn" :disabled="submitting || !form.category || !form.title.trim()">
-            {{ submitting ? '등록 중...' : '게시글 등록' }}
+            {{ submitting ? '등록 중...' : '글 등록' }}
           </button>
         </div>
       </form>
@@ -91,9 +91,9 @@ export default {
       error: '',
 
       categories: [
-        { value: 'job',     label: '직무별 게시판',        icon: '💻' },
-        { value: 'career',  label: '커리어 게시판',        icon: '🚀' },
-        { value: 'project', label: '프로젝트 공유 게시판', icon: '🤝' },
+        { value: 'job',     label: '직무 토크',    icon: '💻' },
+        { value: 'career',  label: '커리어 토크',  icon: '🚀' },
+        { value: 'project', label: '프로젝트 공유', icon: '🤝' },
       ],
     };
   },
@@ -101,7 +101,7 @@ export default {
   methods: {
     async submitPost() {
       if (!this.form.category) {
-        this.error = '게시판을 선택해주세요.';
+        this.error = '카테고리를 선택해주세요.';
         return;
       }
       if (!this.form.title.trim()) {
@@ -131,7 +131,7 @@ export default {
         );
         this.$router.push(`/community/${res.data.id}`);
       } catch (e) {
-        this.error = e.response?.data?.detail || '게시글 등록에 실패했습니다.';
+        this.error = e.response?.data?.detail || '글 등록에 실패했습니다.';
       } finally {
         this.submitting = false;
       }
