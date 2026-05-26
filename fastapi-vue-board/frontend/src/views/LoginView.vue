@@ -116,7 +116,7 @@
           <span class="dot">·</span>
           <button class="find-btn" @click="openModal('findPassword')">비밀번호 재설정</button>
           <span class="dot">·</span>
-          <RouterLink to="/register" class="find-btn">관리자 회원가입</RouterLink>
+          <RouterLink to="/admin/register" class="find-btn">관리자 회원가입</RouterLink>
         </div>
 
         <p class="auth-switch">
