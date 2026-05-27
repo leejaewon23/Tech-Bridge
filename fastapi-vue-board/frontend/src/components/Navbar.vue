@@ -216,18 +216,6 @@
                 </div>
                 <p v-else class="empty-search">최근 검색어가 없어요.</p>
               </section>
-
-              <section class="quick-searches" aria-label="추천 검색어">
-                <button
-                  v-for="tag in quickSearchTags"
-                  :key="tag"
-                  type="button"
-                  class="quick-chip"
-                  @click="useSearchTerm(tag)"
-                >
-                  {{ tag }}
-                </button>
-              </section>
             </div>
           </div>
         </section>
@@ -287,7 +275,6 @@ const searchInputRef = ref(null)
 const searchPanelRef = ref(null)
 const recentSearches = ref([])
 const recentSearchKey = 'techbridge_recent_searches'
-const quickSearchTags = ['백엔드 채용', 'AI 공모전', 'React CRUD', 'DB 설계', '커뮤니티 후기']
 
 async function openSearch() {
   isSearchOpen.value = true
@@ -680,15 +667,13 @@ watch(
   font-weight: 600;
 }
 
-.recent-chip-list,
-.quick-searches {
+.recent-chip-list {
   display: flex;
   flex-wrap: wrap;
   gap: 0.75rem;
 }
 
-.recent-chip,
-.quick-chip {
+.recent-chip {
   min-height: 2.65rem;
   padding: 0 1rem;
   border: 1px solid rgba(76, 56, 41, 0.1);
@@ -697,11 +682,6 @@ watch(
   color: #5d4a38;
   cursor: pointer;
   font-weight: 700;
-}
-
-.quick-chip {
-  background: rgba(196, 142, 102, 0.12);
-  color: #7e5a41;
 }
 
 .search-overlay-enter-active,
