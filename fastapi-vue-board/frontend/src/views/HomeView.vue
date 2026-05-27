@@ -48,16 +48,16 @@
                 <span class="terminal-dot yellow"></span>
                 <span class="terminal-dot green"></span>
               </div>
-              <span class="terminal-title">focus-board.jsx</span>
+              <span class="terminal-title">techbridge.scan</span>
             </div>
             <div class="terminal-code" aria-label="오늘의 집중 영역">
-              <p><span class="code-blue">const</span> <span class="code-green">FocusBoard</span> <span class="code-muted">=</span> <span class="code-white">()</span> <span class="code-muted">=&gt;</span> <span class="code-white">{</span></p>
-              <p class="code-indent"><span class="code-blue">return</span> <span class="code-white">(</span></p>
-              <p class="code-indent-2"><span class="code-muted">&lt;</span><span class="code-green">section</span> <span class="code-orange">title</span><span class="code-muted">=</span><span class="code-string">"오늘의 집중 영역"</span><span class="code-muted">&gt;</span></p>
-              <p class="code-indent-3"><span class="code-muted">&lt;</span><span class="code-green">Signal</span> <span class="code-orange">items</span><span class="code-muted">=</span><span class="code-string">"채용 · 공모전 · 인증"</span> <span class="code-muted">/&gt;</span></p>
-              <p class="code-indent-2"><span class="code-muted">&lt;/</span><span class="code-green">section</span><span class="code-muted">&gt;</span></p>
-              <p class="code-indent"><span class="code-white">)</span></p>
-              <p><span class="code-white">}</span></p>
+              <p><span class="code-muted">$</span> <span class="code-green">techbridge</span> <span class="code-blue">scan</span> <span class="code-orange">--today</span></p>
+              <p class="code-spacer"></p>
+              <p><span class="code-blue">jobs</span> <span class="code-muted">......</span> <span class="code-string">백엔드 · 프론트엔드 · 신입 공고</span></p>
+              <p><span class="code-blue">contests</span> <span class="code-muted">..</span> <span class="code-string">AI · 데이터 · 마감 임박</span></p>
+              <p><span class="code-blue">community</span> <span class="code-muted">.</span> <span class="code-string">면접 후기 · 프로젝트 회고</span></p>
+              <p class="code-spacer"></p>
+              <p><span class="code-green">status</span> <span class="code-muted">....</span> <span class="code-white">next step is ready</span></p>
             </div>
           </article>
         </div>
@@ -821,6 +821,10 @@ onBeforeUnmount(() => {
 
 .terminal-code p {
   margin: 0;
+}
+
+.terminal-code .code-spacer {
+  height: 0.8rem;
 }
 
 .code-indent {

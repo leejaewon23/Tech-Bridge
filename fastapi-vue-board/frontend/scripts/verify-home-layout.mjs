@@ -89,6 +89,20 @@ const checks = [
       && /\.terminal-card\s*\{[^}]*background\s*:\s*#1f1e1c/s.test(source),
   },
   {
+    name: 'terminal panel uses scan command copy instead of function code',
+    pass: /<span class="terminal-title">techbridge\.scan<\/span>/.test(source)
+      && /code-muted">\$<\/span>/.test(source)
+      && /code-green">techbridge<\/span>/.test(source)
+      && /code-blue">scan<\/span>/.test(source)
+      && /code-orange">--today<\/span>/.test(source)
+      && /jobs/.test(source)
+      && /contests/.test(source)
+      && /community/.test(source)
+      && /next step is ready/.test(source)
+      && !/FocusBoard/.test(source)
+      && !/=&gt;/.test(source),
+  },
+  {
     name: 'hero left column gains a visual message block',
     pass: /class="[^"]*hero-signal-card[^"]*"/.test(source)
       && /class="signal-orbit"/.test(source)
