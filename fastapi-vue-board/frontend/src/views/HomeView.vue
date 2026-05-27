@@ -18,9 +18,17 @@
               </div>
               <div class="signal-orbit" aria-hidden="true">
                 <span class="orbit-ring"></span>
-                <span class="orbit-node orbit-node-jobs">Jobs</span>
-                <span class="orbit-node orbit-node-contests">Awards</span>
-                <span class="orbit-node orbit-node-posts">Posts</span>
+                <span class="orbit-track">
+                  <span class="orbit-node orbit-node-jobs">
+                    <span class="orbit-label">Jobs</span>
+                  </span>
+                  <span class="orbit-node orbit-node-contests">
+                    <span class="orbit-label">Awards</span>
+                  </span>
+                  <span class="orbit-node orbit-node-posts">
+                    <span class="orbit-label">Posts</span>
+                  </span>
+                </span>
                 <span class="orbit-core">TB</span>
               </div>
             </div>
@@ -671,6 +679,14 @@ onBeforeUnmount(() => {
   border-radius: 999px;
 }
 
+.orbit-track {
+  position: absolute;
+  inset: 0;
+  border-radius: 999px;
+  animation: orbit-clockwise 18s linear infinite;
+  transform-origin: center;
+}
+
 .orbit-core,
 .orbit-node {
   position: absolute;
@@ -693,6 +709,8 @@ onBeforeUnmount(() => {
 }
 
 .orbit-node {
+  top: 50%;
+  left: 50%;
   min-width: 4.6rem;
   min-height: 2.35rem;
   padding: 0 0.85rem;
@@ -702,19 +720,40 @@ onBeforeUnmount(() => {
   font-weight: 800;
 }
 
+.orbit-label {
+  display: inline-flex;
+  animation: orbit-label-counter 18s linear infinite;
+}
+
 .orbit-node-jobs {
-  top: 0.1rem;
-  left: 1.1rem;
+  transform: translate(-50%, -50%) rotate(-90deg) translateX(3.7rem) rotate(90deg);
 }
 
 .orbit-node-contests {
-  top: 4.15rem;
-  right: 0.25rem;
+  transform: translate(-50%, -50%) rotate(30deg) translateX(3.7rem) rotate(-30deg);
 }
 
 .orbit-node-posts {
-  bottom: 0.3rem;
-  left: 2.2rem;
+  transform: translate(-50%, -50%) rotate(150deg) translateX(3.7rem) rotate(-150deg);
+}
+
+@keyframes orbit-clockwise {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes orbit-label-counter {
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orbit-track,
+  .orbit-label {
+    animation: none;
+  }
 }
 
 .hero-stack {

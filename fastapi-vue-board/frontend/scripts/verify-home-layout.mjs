@@ -109,6 +109,17 @@ const checks = [
       && /TechBridge는 흩어진 커리어 정보를/.test(source),
   },
   {
+    name: 'signal orbit labels rotate clockwise around the center',
+    pass: /class="orbit-track"/.test(source)
+      && /class="orbit-label"/.test(source)
+      && /@keyframes\s+orbit-clockwise/.test(source)
+      && /@keyframes\s+orbit-label-counter/.test(source)
+      && /\.orbit-track\s*\{[^}]*animation\s*:\s*orbit-clockwise/s.test(source)
+      && /\.orbit-label\s*\{[^}]*animation\s*:\s*orbit-label-counter/s.test(source)
+      && /rotate\(360deg\)/.test(source)
+      && /rotate\(-360deg\)/.test(source),
+  },
+  {
     name: 'navbar brand is renamed to TechBridge',
     pass: /<strong>TechBridge<\/strong>/.test(navbarSource)
       && !/<strong>Career Board<\/strong>/.test(navbarSource),
