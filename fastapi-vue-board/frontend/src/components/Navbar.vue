@@ -3,9 +3,9 @@
     <div class="navbar-shell">
       <div class="navbar-left">
         <RouterLink to="/" class="logo">
-          <span class="logo-mark">MiQ</span>
+          <span class="logo-mark">TB</span>
           <span class="logo-copy">
-            <strong>Career Board</strong>
+            <strong>TechBridge</strong>
             <small>개발자 메인 허브</small>
           </span>
         </RouterLink>
@@ -19,17 +19,12 @@
       </div>
 
       <div class="navbar-right">
-        <!-- 검색바 (기존 유지) -->
-        <div class="search-bar" :class="{ 'search-active': isSearchOpen }">
-          <input type="text" class="search-input" placeholder="검색어를 입력하세요" v-model="searchQuery"
-            @keyup.enter="handleSearch" ref="searchInputRef" />
-          <button class="icon-btn" @click="toggleSearch" aria-label="검색">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-              <circle cx="11" cy="11" r="8" />
-              <path d="m21 21-4.35-4.35" />
-            </svg>
-          </button>
-        </div>
+        <button class="icon-btn search-toggle" @click.stop="openSearch" aria-label="검색 열기">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.35-4.35" />
+          </svg>
+        </button>
 
         <template v-if="!authStore.isLoggedIn">
           <RouterLink to="/login" class="btn-ghost">로그인</RouterLink>
@@ -177,6 +172,56 @@
       </div>
     </div>
 
+    <Transition name="search-overlay">
+      <div v-if="isSearchOpen" class="search-overlay" @keydown.esc="closeSearch">
+        <button class="search-backdrop" type="button" aria-label="검색 닫기" @click="closeSearch"></button>
+        <section ref="searchPanelRef" class="search-panel" role="dialog" aria-modal="true" aria-label="통합 검색">
+          <div class="search-panel-inner">
+            <form class="search-form" @submit.prevent="handleSearch">
+              <svg class="search-panel-icon" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <circle cx="11" cy="11" r="8" />
+                <path d="m21 21-4.35-4.35" />
+              </svg>
+              <label for="global-search" class="sr-only">통합 검색</label>
+              <input
+                id="global-search"
+                ref="searchInputRef"
+                v-model="searchQuery"
+                class="search-panel-input"
+                type="search"
+                placeholder="키워드, 회사명, 공모전, 게시글 검색하기"
+              />
+              <button class="search-submit" type="submit">검색</button>
+              <button class="search-close" type="button" aria-label="검색 닫기" @click="closeSearch">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <path d="M18 6 6 18" />
+                  <path d="m6 6 12 12" />
+                </svg>
+              </button>
+            </form>
+
+            <div class="search-panel-content">
+              <section class="recent-searches" aria-labelledby="recent-search-title">
+                <h2 id="recent-search-title">최근 검색어</h2>
+                <div v-if="recentSearches.length" class="recent-chip-list">
+                  <button
+                    v-for="term in recentSearches"
+                    :key="term"
+                    type="button"
+                    class="recent-chip"
+                    @click="useSearchTerm(term)"
+                  >
+                    {{ term }}
+                  </button>
+                </div>
+                <p v-else class="empty-search">최근 검색어가 없어요.</p>
+              </section>
+            </div>
+          </div>
+        </section>
+      </div>
+    </Transition>
+
     <div v-if="notifStore.popupNotifications.length" class="popupNotifications">
       <button
         v-for="popup in notifStore.popupNotifications"
@@ -223,24 +268,55 @@ function handleLogout() {
   router.push('/')
 }
 
-// ── 검색 (기존, nextTick import 추가)
+// ── 검색
 const isSearchOpen   = ref(false)
 const searchQuery    = ref('')
 const searchInputRef = ref(null)
+const searchPanelRef = ref(null)
+const recentSearches = ref([])
+const recentSearchKey = 'techbridge_recent_searches'
 
-async function toggleSearch() {
-  isSearchOpen.value = !isSearchOpen.value
-  if (isSearchOpen.value) {
-    await nextTick()
-    searchInputRef.value?.focus()
+async function openSearch() {
+  isSearchOpen.value = true
+  await nextTick()
+  searchInputRef.value?.focus()
+}
+
+function closeSearch() {
+  isSearchOpen.value = false
+}
+
+function loadRecentSearches() {
+  try {
+    const stored = window.localStorage.getItem(recentSearchKey)
+    recentSearches.value = stored ? JSON.parse(stored).slice(0, 5) : []
+  } catch {
+    recentSearches.value = []
   }
 }
 
+function saveRecentSearch(term) {
+  const normalized = term.trim()
+  if (!normalized) return
+  recentSearches.value = [
+    normalized,
+    ...recentSearches.value.filter(item => item !== normalized),
+  ].slice(0, 5)
+  window.localStorage.setItem(recentSearchKey, JSON.stringify(recentSearches.value))
+}
+
 function handleSearch() {
-  if (!searchQuery.value.trim()) return
-  router.push({ path: '/', query: { search: searchQuery.value } })
-  isSearchOpen.value = false
-  searchQuery.value  = ''
+  const query = searchQuery.value.trim()
+  if (!query) return
+  saveRecentSearch(query)
+  router.push({ path: '/', query: { search: query } })
+  closeSearch()
+  searchQuery.value = ''
+}
+
+function useSearchTerm(term) {
+  searchQuery.value = term
+  handleSearch()
 }
 
 // ── 알림 (★ 신규)
@@ -287,10 +363,6 @@ function onClickOutside(event) {
   if (menuRef.value && !menuRef.value.contains(event.target)) {
     dropdownOpen.value = false
   }
-  const searchBar = document.querySelector('.search-bar')
-  if (searchBar && !searchBar.contains(event.target) && isSearchOpen.value) {
-    isSearchOpen.value = false
-  }
   // ★ 알림 패널 닫기
   if (notifRef.value && !notifRef.value.contains(event.target)) {
     notifOpen.value = false
@@ -300,6 +372,7 @@ function onClickOutside(event) {
 onMounted(() => {
   document.addEventListener('click', onClickOutside)
   authStore.fetchMe()
+  loadRecentSearches()
 
   // ★ 로그인 상태면 WebSocket 연결 (토큰 키 이름은 authStore에 맞게 수정)
   const token = authStore.Token
@@ -409,6 +482,17 @@ watch(
 
 .navbar-right { gap: 0.55rem; }
 
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
 .icon-btn {
   justify-content: center;
   display: flex;
@@ -476,32 +560,149 @@ watch(
   font-weight: 700;
 }
 
-.search-bar {
-  display: flex;
+.search-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 80;
+}
+
+.search-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  background: rgba(18, 18, 17, 0.48);
+  cursor: pointer;
+}
+
+.search-panel {
+  position: relative;
+  z-index: 1;
+  min-height: 24rem;
+  border: 0;
+  border-bottom: 1px solid rgba(48, 42, 35, 0.08);
+  background: rgba(255, 255, 255, 0.98);
+  box-shadow: 0 30px 70px -44px rgba(20, 18, 16, 0.55);
+}
+
+.search-panel-inner {
+  width: min(980px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: 1.5rem 0 3rem;
+}
+
+.search-form {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  background: rgba(255, 255, 255, 0.48);
-  border-radius: 999px;
-  transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
-  overflow: hidden;
-  width: 2.8rem;
+  gap: 1rem;
+  min-height: 4.7rem;
+  border-bottom: 1px solid rgba(76, 56, 41, 0.12);
 }
-.search-bar.search-active {
-  width: 15rem;
-  background: rgba(255, 255, 255, 0.85);
-  box-shadow: 0 4px 12px rgba(76, 56, 41, 0.1);
-  padding-left: 0.8rem;
+
+.search-panel-icon {
+  color: #2f2722;
 }
-.search-input {
-  width: 0;
-  border: none;
+
+.search-panel-input {
+  min-width: 0;
+  border: 0;
   background: transparent;
-  outline: none;
-  font-size: 0.9rem;
-  font-weight: 500;
   color: var(--color-ink);
-  transition: width 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+  font-size: clamp(1.15rem, 2vw, 1.45rem);
+  font-weight: 600;
+  outline: none;
 }
-.search-active .search-input { width: 100%; margin-right: 0.5rem; }
+
+.search-panel-input::placeholder {
+  color: #bbb4ab;
+  font-weight: 500;
+}
+
+.search-submit,
+.search-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.search-submit {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  background: #2f2722;
+  color: #fff8f2;
+  font-weight: 700;
+}
+
+.search-close {
+  width: 2.75rem;
+  height: 2.75rem;
+  background: transparent;
+  color: #2f2722;
+}
+
+.search-panel-content {
+  display: grid;
+  gap: 2rem;
+  padding-top: 2.7rem;
+}
+
+.recent-searches h2 {
+  margin: 0 0 2rem;
+  color: #2f2722;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.empty-search {
+  margin: 0;
+  color: #898179;
+  text-align: center;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.recent-chip-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.recent-chip {
+  min-height: 2.65rem;
+  padding: 0 1rem;
+  border: 1px solid rgba(76, 56, 41, 0.1);
+  border-radius: 999px;
+  background: rgba(247, 241, 235, 0.72);
+  color: #5d4a38;
+  cursor: pointer;
+  font-weight: 700;
+}
+
+.search-overlay-enter-active,
+.search-overlay-leave-active {
+  transition: opacity 0.28s ease;
+}
+
+.search-overlay-enter-active .search-panel,
+.search-overlay-leave-active .search-panel {
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.search-overlay-enter-from,
+.search-overlay-leave-to {
+  opacity: 0;
+}
+
+.search-overlay-enter-from .search-panel,
+.search-overlay-leave-to .search-panel {
+  transform: translateY(-100%);
+}
 
 .dropdown {
   position: absolute;
@@ -741,9 +942,9 @@ watch(
   .navbar-shell { width: min(100% - 24px, 1200px); padding: 0.85rem; }
   .logo-copy small, .user-copy small { display: none; }
   .icon-btn { display: none; }
-  .search-active {
-    position: absolute; right: 1rem; left: 1rem;
-    width: auto !important; z-index: 50;
-  }
+  .search-toggle { display: flex; }
+  .search-form { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .search-submit { display: none; }
+  .search-panel { min-height: 22rem; }
 }
 </style>
