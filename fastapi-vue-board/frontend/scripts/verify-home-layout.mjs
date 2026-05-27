@@ -120,6 +120,28 @@ const checks = [
       && /rotate\(-360deg\)/.test(source),
   },
   {
+    name: 'home page reads global search query and renders results',
+    pass: /useRoute/.test(source)
+      && /const route = useRoute\(\)/.test(source)
+      && /searchTerm/.test(source)
+      && /fetchHomeSearchResults/.test(source)
+      && /v-if="hasSearchQuery"/.test(source)
+      && /class="search-results-section page-shell"/.test(source)
+      && /검색 결과/.test(source),
+  },
+  {
+    name: 'home search queries searchable APIs and filters community locally',
+    pass: /api\.get\('\/posts\/',\s*\{\s*params:\s*\{\s*limit:\s*6,\s*search:\s*query/s.test(source)
+      && /api\.get\('\/jobs\/',\s*\{\s*params:\s*\{\s*limit:\s*6,\s*search:\s*query,\s*include_external:\s*false\s*\}\s*\}\)/s.test(source)
+      && /api\.get\('\/contests\/',\s*\{\s*params:\s*\{\s*limit:\s*6,\s*search:\s*query,\s*include_external:\s*false\s*\}\s*\}\)/s.test(source)
+      && /api\.get\('\/community\/'\)/.test(source)
+      && /matchesSearch/.test(source),
+  },
+  {
+    name: 'global navbar search keeps users on the searchable home route',
+    pass: /router\.push\(\{\s*path:\s*'\/',\s*query:\s*\{\s*search:\s*query\s*\}\s*\}\)/.test(navbarSource),
+  },
+  {
     name: 'navbar brand is renamed to TechBridge',
     pass: /<strong>TechBridge<\/strong>/.test(navbarSource)
       && !/<strong>Career Board<\/strong>/.test(navbarSource),
@@ -147,11 +169,14 @@ const checks = [
       && !/\.search-bar/.test(navbarSource),
   },
   {
-    name: 'navbar search overlay keeps recent searches and quick chips',
+    name: 'navbar search overlay shows only recent searches',
     pass: /최근 검색어/.test(navbarSource)
       && /최근 검색어가 없어요/.test(navbarSource)
-      && /quickSearchTags/.test(navbarSource)
-      && /saveRecentSearch/.test(navbarSource),
+      && /saveRecentSearch/.test(navbarSource)
+      && !/quickSearchTags/.test(navbarSource)
+      && !/추천 검색어/.test(navbarSource)
+      && !/quick-searches/.test(navbarSource)
+      && !/quick-chip/.test(navbarSource),
   },
 ]
 

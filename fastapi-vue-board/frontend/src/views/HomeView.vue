@@ -1,5 +1,50 @@
 <template>
   <main class="home-page">
+    <section v-if="hasSearchQuery" class="search-results-section page-shell">
+      <div class="search-results-head">
+        <div>
+          <span class="eyebrow">Search Results</span>
+          <h2>
+            "{{ searchTerm }}" 검색 결과
+            <span>{{ totalSearchResults }}건</span>
+          </h2>
+        </div>
+        <RouterLink to="/" class="panel-link">검색 초기화</RouterLink>
+      </div>
+
+      <div v-if="searchLoading" class="empty-state search-state">검색 결과를 불러오는 중입니다.</div>
+      <div v-else-if="searchError" class="empty-state search-state">{{ searchError }}</div>
+      <div v-else-if="!totalSearchResults" class="empty-state search-state">조건에 맞는 결과가 없습니다.</div>
+
+      <div v-else class="search-result-grid">
+        <article v-for="group in searchResultGroups" :key="group.key" class="double-shell search-result-panel">
+          <div class="double-core search-result-core">
+            <div class="search-result-header">
+              <span>{{ group.label }}</span>
+              <strong>{{ group.items.length }}건</strong>
+            </div>
+
+            <div v-if="group.items.length" class="card-list">
+              <button
+                v-for="item in group.items"
+                :key="`${group.key}-${item.id || item.external_url || item.resultTitle}`"
+                type="button"
+                class="item-card search-result-card"
+                @click="openSearchResult(group.key, item)"
+              >
+                <span class="cat-chip">{{ item.resultBadge }}</span>
+                <strong>{{ item.resultTitle }}</strong>
+                <small>{{ item.resultSubtitle }}</small>
+                <p v-if="item.resultDescription">{{ item.resultDescription }}</p>
+              </button>
+            </div>
+
+            <div v-else class="empty-state">해당 영역의 결과가 없습니다.</div>
+          </div>
+        </article>
+      </div>
+    </section>
+
     <section class="hero-section">
       <div class="hero-grid page-shell">
         <div class="hero-copy reveal" style="--index: 0">
@@ -301,22 +346,49 @@
 </template>
 
 <script setup>
-import { onBeforeUnmount, onMounted, ref, computed } from 'vue'
-import { RouterLink, useRouter } from 'vue-router'
+import { onBeforeUnmount, onMounted, ref, computed, watch } from 'vue'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
 import api from '@/api/axios'
 
+const route = useRoute()
 const router = useRouter()
 
 const recentPosts = ref([])
 const jobPostings = ref([])
 const contests = ref([])
 const communityPosts = ref([])
+const searchResults = ref({
+  posts: [],
+  jobs: [],
+  contests: [],
+  communities: [],
+})
+const searchLoading = ref(false)
+const searchError = ref('')
 
 const feedSummaries = computed(() => [
   { label: '읽을 글', value: recentPosts.value.length || '0', caption: '실무 팁', color: '#8b6a50' },
   { label: '지원 공고', value: jobPostings.value.length || '0', caption: '채용 후보', color: '#2f6f73' },
   { label: '마감 공모전', value: contests.value.length || '0', caption: '이번 주', color: '#8f5f9a' },
 ])
+
+const searchTerm = computed(() => {
+  const raw = route.query.search
+  return Array.isArray(raw) ? raw[0] || '' : raw || ''
+})
+
+const hasSearchQuery = computed(() => searchTerm.value.trim().length > 0)
+
+const searchResultGroups = computed(() => [
+  { key: 'posts', label: '게시글', items: searchResults.value.posts },
+  { key: 'jobs', label: '채용 공고', items: searchResults.value.jobs },
+  { key: 'contests', label: '공모전', items: searchResults.value.contests },
+  { key: 'communities', label: '커뮤니티', items: searchResults.value.communities },
+])
+
+const totalSearchResults = computed(() =>
+  searchResultGroups.value.reduce((total, group) => total + group.items.length, 0),
+)
 
 const quickBriefs = [
   {
@@ -338,6 +410,98 @@ const quickBriefs = [
 
 const logHomeDataError = (label, reason) => {
   console.error(`홈 ${label} 데이터 로딩 실패:`, reason)
+}
+
+const resetSearchResults = () => {
+  searchResults.value = {
+    posts: [],
+    jobs: [],
+    contests: [],
+    communities: [],
+  }
+  searchError.value = ''
+  searchLoading.value = false
+}
+
+const safeData = (result) => (
+  result.status === 'fulfilled' && Array.isArray(result.value.data)
+    ? result.value.data
+    : []
+)
+
+const normalizeSearchValue = (value) => String(value ?? '').toLowerCase()
+
+const matchesSearch = (values, query) => {
+  const lowered = normalizeSearchValue(query)
+  return values.some(value => normalizeSearchValue(value).includes(lowered))
+}
+
+const createPreview = (value, maxLength = 72) => {
+  const text = String(value || '').replace(/\s+/g, ' ').trim()
+  return text.length > maxLength ? `${text.slice(0, maxLength)}...` : text
+}
+
+const fetchHomeSearchResults = async (rawQuery) => {
+  const query = rawQuery.trim()
+  if (!query) {
+    resetSearchResults()
+    return
+  }
+
+  searchLoading.value = true
+  searchError.value = ''
+
+  const [postResult, jobResult, contestResult, communityResult] = await Promise.allSettled([
+    api.get('/posts/', { params: { limit: 6, search: query } }),
+    api.get('/jobs/', { params: { limit: 6, search: query, include_external: false } }),
+    api.get('/contests/', { params: { limit: 6, search: query, include_external: false } }),
+    api.get('/community/'),
+  ])
+
+  const categoryLabel = { job: '직무별', career: '커리어', project: '프로젝트 공유' }
+
+  searchResults.value = {
+    posts: safeData(postResult).map(post => ({
+      ...post,
+      resultTitle: post.title || '제목 없음',
+      resultSubtitle: post.author_name ? `작성자 ${post.author_name}` : '게시글',
+      resultDescription: createPreview(post.content),
+      resultBadge: post.job_category || '게시글',
+    })),
+    jobs: safeData(jobResult).map(job => ({
+      ...job,
+      resultTitle: job.title || '채용 공고',
+      resultSubtitle: job.company || '회사명 미정',
+      resultDescription: [job.region, job.experience].filter(Boolean).join(' · '),
+      resultBadge: job.job_category || '채용',
+    })),
+    contests: safeData(contestResult).map(contest => ({
+      ...contest,
+      resultTitle: contest.title || '공모전',
+      resultSubtitle: contest.organizer || '주최 미정',
+      resultDescription: [contest.category, contest.target, contest.prize].filter(Boolean).join(' · '),
+      resultBadge: contest.category || '공모전',
+    })),
+    communities: safeData(communityResult)
+      .filter(item => matchesSearch(
+        [item.title, item.content, item.author_name, categoryLabel[item.category], item.category],
+        query,
+      ))
+      .slice(0, 6)
+      .map(item => ({
+        ...item,
+        resultTitle: item.title || '커뮤니티 글',
+        resultSubtitle: item.author_name || '익명',
+        resultDescription: createPreview(item.content),
+        resultBadge: categoryLabel[item.category] || item.category || '커뮤니티',
+      })),
+  }
+
+  if ([postResult, jobResult, contestResult, communityResult].every(result => result.status === 'rejected')) {
+    searchError.value = '검색 결과를 불러오지 못했습니다. 잠시 후 다시 시도해주세요.'
+  }
+
+  searchLoading.value = false
 }
 
 const fetchHomeData = async () => {
@@ -419,6 +583,24 @@ const goToContest = (contest) => {
   else router.push(`/contests/${contest.id}`)
 }
 
+const openSearchResult = (type, item) => {
+  if (type === 'posts') {
+    goToPost(item.id)
+    return
+  }
+  if (type === 'jobs') {
+    goToJob(item)
+    return
+  }
+  if (type === 'contests') {
+    goToContest(item)
+    return
+  }
+  if (type === 'communities') {
+    goToCommunity(item.id)
+  }
+}
+
 const handleImgError = (event) => {
   event.target.style.display = 'none'
   event.target.parentElement.classList.add('logo-fallback')
@@ -466,6 +648,14 @@ onMounted(() => {
   initRevealObserver()
   fetchHomeData()
 })
+
+watch(
+  searchTerm,
+  (query) => {
+    fetchHomeSearchResults(query)
+  },
+  { immediate: true },
+)
 
 onBeforeUnmount(() => {
   observer?.disconnect()
@@ -759,6 +949,103 @@ onBeforeUnmount(() => {
 .hero-stack {
   display: grid;
   gap: 1rem;
+}
+
+.search-results-section {
+  padding: 1.5rem 0 2rem;
+}
+
+.search-results-head {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+}
+
+.search-results-head h2 {
+  margin: 0.75rem 0 0;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.5rem, 3vw, 2.25rem);
+  line-height: 1.25;
+  word-break: keep-all;
+}
+
+.search-results-head h2 span {
+  color: var(--color-accent);
+  font-size: 0.78em;
+}
+
+.search-result-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.search-result-core {
+  min-height: 100%;
+  padding: 1rem;
+}
+
+.search-result-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.search-result-header span {
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.search-result-header strong {
+  color: var(--color-ink);
+  font-size: 0.9rem;
+}
+
+.search-result-card {
+  width: 100%;
+  border: 1px solid rgba(90, 72, 55, 0.08);
+  color: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.search-result-card strong,
+.search-result-card small,
+.search-result-card p {
+  display: block;
+}
+
+.search-result-card strong {
+  margin-top: 0.55rem;
+  color: var(--color-ink);
+  font-size: 0.95rem;
+  line-height: 1.45;
+  word-break: keep-all;
+}
+
+.search-result-card small {
+  margin-top: 0.25rem;
+  color: var(--color-muted);
+  font-size: 0.78rem;
+  font-weight: 700;
+}
+
+.search-result-card p {
+  margin: 0.55rem 0 0;
+  color: var(--color-muted);
+  font-size: 0.82rem;
+  line-height: 1.55;
+}
+
+.search-state {
+  margin-top: 1rem;
 }
 
 .panel-core {
@@ -1447,6 +1734,10 @@ onBeforeUnmount(() => {
     grid-template-columns: 1fr;
   }
 
+  .search-result-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .section-head {
     gap: 1.1rem;
   }
@@ -1515,6 +1806,15 @@ onBeforeUnmount(() => {
 
   .hero-copy {
     padding-top: 0.5rem;
+  }
+
+  .search-results-head {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .search-result-grid {
+    grid-template-columns: 1fr;
   }
 
   .hero-signal-core {
