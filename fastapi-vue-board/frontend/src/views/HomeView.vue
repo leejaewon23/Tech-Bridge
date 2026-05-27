@@ -9,45 +9,22 @@
             급하게 찾는 순간에도 바로 행동으로 이어질 수 있게 구성했습니다.
           </p>
 
-          <div class="search-shell double-shell">
-            <div class="double-core search-box">
-              <svg class="search-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <circle cx="11" cy="11" r="8" />
-                <path d="m21 21-4.35-4.35" />
-              </svg>
-              <input
-                v-model="searchQuery"
-                type="text"
-                placeholder="채용 공고, 공모전, 게시글을 검색해보세요"
-                class="search-input"
-                @keyup.enter="handleSearch"
-                @focus="handleSearchFocus"
-                @blur="handleSearchBlur"
-              />
-              <button class="search-btn" @click="handleSearch">
-                지금 찾기
-                <span class="btn-icon">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <path d="M5 12h14" />
-                    <path d="m13 5 7 7-7 7" />
-                  </svg>
-                </span>
-              </button>
+          <article class="hero-signal-card double-shell">
+            <div class="double-core hero-signal-core">
+              <div class="signal-copy">
+                <span class="signal-kicker">TechBridge Signal</span>
+                <strong>TechBridge는 흩어진 커리어 정보를 하나의 흐름으로 연결합니다.</strong>
+                <p>필요한 순간에 채용, 공모전, 커뮤니티 인사이트가 같은 방향을 가리키도록 첫 화면부터 정리해 둡니다.</p>
+              </div>
+              <div class="signal-orbit" aria-hidden="true">
+                <span class="orbit-ring"></span>
+                <span class="orbit-node orbit-node-jobs">Jobs</span>
+                <span class="orbit-node orbit-node-contests">Awards</span>
+                <span class="orbit-node orbit-node-posts">Posts</span>
+                <span class="orbit-core">TB</span>
+              </div>
             </div>
-
-            <div v-if="searchSuggestionsOpen" class="search-suggestions">
-              <span class="suggestion-label">연관 검색어</span>
-              <button
-                v-for="tag in suggestedTags"
-                :key="tag"
-                type="button"
-                class="suggestion-chip"
-                @mousedown.prevent="selectSuggestion(tag)"
-              >
-                {{ tag }}
-              </button>
-            </div>
-          </div>
+          </article>
 
           <div class="hero-actions">
             <RouterLink to="/jobs" class="primary-cta">
@@ -321,10 +298,6 @@ import { RouterLink, useRouter } from 'vue-router'
 import api from '@/api/axios'
 
 const router = useRouter()
-const searchQuery = ref('')
-const searchSuggestionsOpen = ref(false)
-
-const popularTags = ['JWT 인증', 'DB 설계', 'React CRUD', '백엔드 채용', 'AI 공모전']
 
 const recentPosts = ref([])
 const jobPostings = ref([])
@@ -336,13 +309,6 @@ const feedSummaries = computed(() => [
   { label: '지원 공고', value: jobPostings.value.length || '0', caption: '채용 후보', color: '#2f6f73' },
   { label: '마감 공모전', value: contests.value.length || '0', caption: '이번 주', color: '#8f5f9a' },
 ])
-
-const suggestedTags = computed(() => {
-  const query = searchQuery.value.trim().toLowerCase()
-  if (!query) return popularTags
-  const matched = popularTags.filter(tag => tag.toLowerCase().includes(query))
-  return matched.length ? matched : popularTags
-})
 
 const quickBriefs = [
   {
@@ -443,28 +409,6 @@ const goToJob = (job) => {
 const goToContest = (contest) => {
   if (contest.external_url) window.open(contest.external_url, '_blank', 'noopener')
   else router.push(`/contests/${contest.id}`)
-}
-
-const handleSearch = () => {
-  if (searchQuery.value.trim()) {
-    searchSuggestionsOpen.value = false
-    router.push({ path: '/posts', query: { search: searchQuery.value } })
-  }
-}
-
-const handleSearchFocus = () => {
-  searchSuggestionsOpen.value = true
-}
-
-const handleSearchBlur = () => {
-  window.setTimeout(() => {
-    searchSuggestionsOpen.value = false
-  }, 120)
-}
-
-const selectSuggestion = (tag) => {
-  searchQuery.value = tag
-  searchSuggestionsOpen.value = false
 }
 
 const handleImgError = (event) => {
@@ -595,40 +539,6 @@ onBeforeUnmount(() => {
   box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.55);
 }
 
-.search-shell {
-  position: relative;
-  width: 100%;
-  max-width: none;
-}
-
-.search-box {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-  min-height: 4.5rem;
-  padding: 0.8rem 0.85rem 0.8rem 1rem;
-}
-
-.search-icon {
-  color: var(--color-muted);
-  flex-shrink: 0;
-}
-
-.search-input {
-  flex: 1;
-  min-width: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-ink);
-  font-size: 1.04rem;
-  outline: none;
-}
-
-.search-input::placeholder {
-  color: #9f9a90;
-}
-
-.search-btn,
 .primary-cta,
 .secondary-cta,
 .panel-link,
@@ -641,7 +551,6 @@ onBeforeUnmount(() => {
   transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.search-btn,
 .primary-cta,
 .secondary-cta {
   display: inline-flex;
@@ -659,7 +568,6 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
-.search-btn,
 .primary-cta {
   color: #fffaf5;
   background: linear-gradient(135deg, #2f2722, #7e5a41);
@@ -672,7 +580,6 @@ onBeforeUnmount(() => {
   border: 1px solid rgba(77, 61, 46, 0.12);
 }
 
-.search-btn:hover,
 .primary-cta:hover,
 .secondary-cta:hover,
 .panel-link:hover,
@@ -680,7 +587,6 @@ onBeforeUnmount(() => {
   transform: translateY(-2px) scale(1.01);
 }
 
-.search-btn:active,
 .primary-cta:active,
 .secondary-cta:active {
   transform: scale(0.98);
@@ -696,7 +602,6 @@ onBeforeUnmount(() => {
   background: rgba(255, 250, 245, 0.16);
 }
 
-.search-suggestions,
 .hero-actions {
   display: flex;
   align-items: center;
@@ -704,45 +609,112 @@ onBeforeUnmount(() => {
   flex-wrap: wrap;
 }
 
-.search-suggestions {
-  position: absolute;
-  left: 0.8rem;
-  right: 0.8rem;
-  top: calc(100% + 0.55rem);
-  z-index: 20;
-  padding: 0.85rem;
-  border: 1px solid rgba(88, 70, 53, 0.1);
-  border-radius: 1.3rem;
-  background: rgba(255, 255, 255, 0.94);
-  box-shadow: 0 22px 50px -28px rgba(43, 31, 18, 0.34);
-  backdrop-filter: blur(16px);
-}
-
-.suggestion-label {
-  color: var(--color-muted);
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.suggestion-chip {
-  padding: 0.72rem 1rem;
-  border: 1px solid rgba(88, 70, 53, 0.08);
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.58);
-  color: var(--color-ink);
-  cursor: pointer;
-  font-size: 0.9rem;
-  font-weight: 500;
-}
-
-.suggestion-chip:hover {
-  transform: translateY(-1px);
-  border-color: rgba(126, 90, 65, 0.18);
-  background: rgba(255, 248, 241, 0.9);
-}
-
 .hero-actions {
   margin-top: 0.1rem;
+}
+
+.hero-signal-card {
+  overflow: hidden;
+}
+
+.hero-signal-core {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 12rem;
+  align-items: center;
+  gap: 1.5rem;
+  min-height: 12rem;
+  padding: 1.35rem;
+}
+
+.signal-copy {
+  display: grid;
+  gap: 0.65rem;
+}
+
+.signal-kicker {
+  color: var(--color-accent);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+
+.signal-copy strong {
+  max-width: 35rem;
+  color: var(--color-ink);
+  font-family: var(--font-display);
+  font-size: clamp(1.45rem, 3vw, 2.35rem);
+  font-weight: 800;
+  line-height: 1.28;
+  word-break: keep-all;
+}
+
+.signal-copy p {
+  max-width: 36rem;
+  margin: 0;
+  color: var(--color-muted);
+  line-height: 1.72;
+  word-break: keep-all;
+}
+
+.signal-orbit {
+  position: relative;
+  min-height: 10rem;
+  border-radius: 999px;
+}
+
+.orbit-ring {
+  position: absolute;
+  inset: 1.05rem;
+  border: 1px dashed rgba(126, 90, 65, 0.26);
+  border-radius: 999px;
+}
+
+.orbit-core,
+.orbit-node {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  box-shadow: 0 18px 38px -28px rgba(47, 39, 34, 0.62);
+}
+
+.orbit-core {
+  inset: 50% auto auto 50%;
+  width: 4.4rem;
+  height: 4.4rem;
+  transform: translate(-50%, -50%);
+  background: linear-gradient(135deg, #312821, #835d43);
+  color: #fff8f2;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+}
+
+.orbit-node {
+  min-width: 4.6rem;
+  min-height: 2.35rem;
+  padding: 0 0.85rem;
+  background: rgba(255, 255, 255, 0.8);
+  color: #5d4a38;
+  font-size: 0.78rem;
+  font-weight: 800;
+}
+
+.orbit-node-jobs {
+  top: 0.1rem;
+  left: 1.1rem;
+}
+
+.orbit-node-contests {
+  top: 4.15rem;
+  right: 0.25rem;
+}
+
+.orbit-node-posts {
+  bottom: 0.3rem;
+  left: 2.2rem;
 }
 
 .hero-stack {
@@ -1502,16 +1474,14 @@ onBeforeUnmount(() => {
     padding-top: 0.5rem;
   }
 
-  .search-box {
-    flex-wrap: wrap;
+  .hero-signal-core {
+    grid-template-columns: 1fr;
   }
 
-  .search-input {
-    width: 100%;
-    min-height: 2.75rem;
+  .signal-orbit {
+    min-height: 8.5rem;
   }
 
-  .search-btn,
   .primary-cta,
   .secondary-cta {
     width: 100%;

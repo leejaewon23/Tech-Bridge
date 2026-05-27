@@ -4,7 +4,15 @@ import { dirname, resolve } from 'node:path'
 
 const scriptDir = dirname(fileURLToPath(import.meta.url))
 const homeViewPath = resolve(scriptDir, '../src/views/HomeView.vue')
+const navbarPath = resolve(scriptDir, '../src/components/Navbar.vue')
+const loginViewPath = resolve(scriptDir, '../src/views/LoginView.vue')
+const registerViewPath = resolve(scriptDir, '../src/views/RegisterView.vue')
+const adminRegisterViewPath = resolve(scriptDir, '../src/views/AdminRegisterView.vue')
 const source = readFileSync(homeViewPath, 'utf8')
+const navbarSource = readFileSync(navbarPath, 'utf8')
+const loginSource = readFileSync(loginViewPath, 'utf8')
+const registerSource = readFileSync(registerViewPath, 'utf8')
+const adminRegisterSource = readFileSync(adminRegisterViewPath, 'utf8')
 
 const communityRule = source.match(/\.panel-community\s*\{(?<body>[^}]*)\}/)
 const desktopCommunitySpansAllColumns = /grid-column\s*:\s*span\s+2/.test(communityRule?.groups?.body || '')
@@ -67,10 +75,11 @@ const checks = [
       && /\.terminal-code\s*\{[^}]*padding\s*:\s*1\.5rem\s+1\.45rem\s+1\.65rem/s.test(source),
   },
   {
-    name: 'hero search area expands into the removed headline space',
+    name: 'hero search area is removed in favor of brand messaging',
     pass: /\.hero-copy\s*\{[^}]*display\s*:\s*grid/s.test(source)
-      && /\.search-shell\s*\{[^}]*max-width\s*:\s*none/s.test(source)
-      && /\.search-box\s*\{[^}]*min-height\s*:\s*4\.5rem/s.test(source),
+      && !/class="search-shell/.test(source)
+      && !/class="search-box"/.test(source)
+      && !/searchSuggestionsOpen/.test(source),
   },
   {
     name: 'focus area renders as a code terminal card',
@@ -80,11 +89,44 @@ const checks = [
       && /\.terminal-card\s*\{[^}]*background\s*:\s*#1f1e1c/s.test(source),
   },
   {
-    name: 'popular keywords appear as search suggestions on focus',
-    pass: /searchSuggestionsOpen/.test(source)
-      && /class="search-suggestions"/.test(source)
-      && /@focus="handleSearchFocus"/.test(source)
-      && /@mousedown\.prevent="selectSuggestion\(tag\)"/.test(source),
+    name: 'hero left column gains a visual message block',
+    pass: /class="[^"]*hero-signal-card[^"]*"/.test(source)
+      && /class="signal-orbit"/.test(source)
+      && /TechBridge는 흩어진 커리어 정보를/.test(source),
+  },
+  {
+    name: 'navbar brand is renamed to TechBridge',
+    pass: /<strong>TechBridge<\/strong>/.test(navbarSource)
+      && !/<strong>Career Board<\/strong>/.test(navbarSource),
+  },
+  {
+    name: 'auth page brand names are renamed to TechBridge',
+    pass: /<span class="brand-name">TechBridge<\/span>/.test(loginSource)
+      && /<span class="brand-name">TechBridge<\/span>/.test(registerSource)
+      && /<span class="brand-name">TechBridge<\/span>/.test(adminRegisterSource)
+      && !/Career Board/.test(loginSource)
+      && !/Career Board/.test(registerSource)
+      && !/Career Board/.test(adminRegisterSource),
+  },
+  {
+    name: 'navbar search opens as a full-width drop panel',
+    pass: /class="[^"]*search-toggle[^"]*"/.test(navbarSource)
+      && /class="search-overlay"/.test(navbarSource)
+      && /class="search-backdrop"/.test(navbarSource)
+      && /\.search-overlay\s*\{[^}]*position\s*:\s*fixed[^}]*top\s*:\s*0/s.test(navbarSource)
+      && /\.search-panel\s*\{[^}]*min-height\s*:\s*24rem/s.test(navbarSource),
+  },
+  {
+    name: 'navbar no longer uses the compact expanding search bar',
+    pass: !/class="search-bar"/.test(navbarSource)
+      && !/\.search-bar/.test(navbarSource),
+  },
+  {
+    name: 'navbar search overlay keeps recent searches and quick chips',
+    pass: /최근 검색어/.test(navbarSource)
+      && /최근 검색어가 없어요/.test(navbarSource)
+      && /quickSearchTags/.test(navbarSource)
+      && /saveRecentSearch/.test(navbarSource),
   },
 ]
 
