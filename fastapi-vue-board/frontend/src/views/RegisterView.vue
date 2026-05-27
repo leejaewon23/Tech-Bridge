@@ -20,7 +20,6 @@
         <span class="side-badge">ABOUT</span>
 
         <p class="side-headline">가입 하나로 커리어 준비의<br>중심을 잡아보세요</p>
-        <p class="side-desc">채용 공고, 공모전, 커뮤니티를 한 흐름 안에서 — <br>계정을 만들면 개인화된 보드와 저장 기능을 바로 사용할 수 있어요.</p>
 
         <div class="side-divider"></div>
 
@@ -68,7 +67,6 @@
       <div class="auth-card">
         <span class="page-badge">CREATE ACCOUNT</span>
         <h1 class="auth-title">회원가입</h1>
-        <p class="auth-desc">몇 가지 정보만 입력하면 개인 보드와 저장 기능을 바로 사용할 수 있습니다.</p>
 
         <form @submit.prevent="handleRegister" class="auth-form">
           <div class="form-group">
@@ -359,13 +357,6 @@ async function handleRegister() {
   letter-spacing: -0.3px;
 }
 
-.side-desc {
-  font-size: 13px;
-  color: #7a6a5a;
-  line-height: 1.7;
-  margin: 0;
-}
-
 .side-divider {
   height: 1px;
   background: #ede5dc;
@@ -373,10 +364,10 @@ async function handleRegister() {
 }
 
 .side-feature-label {
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 700;
   color: #7a5c42;
-  margin: 0 0 14px;
+  margin: 0 0 30px;
   letter-spacing: 0.04em;
 }
 
@@ -390,6 +381,7 @@ async function handleRegister() {
   display: flex;
   align-items: flex-start;
   gap: 12px;
+  padding-bottom: 15px;
 }
 
 .benefit-icon-wrap {
@@ -474,16 +466,10 @@ async function handleRegister() {
   font-size: 30px;
   font-weight: 800;
   color: #1a1209;
-  margin: 0 0 8px;
+  margin: 0 0 30px;
   letter-spacing: -0.5px;
 }
 
-.auth-desc {
-  font-size: 14px;
-  color: #7a6a5a;
-  margin: 0 0 28px;
-  line-height: 1.5;
-}
 
 /* ── 폼 ── */
 .auth-form {
@@ -515,6 +501,7 @@ async function handleRegister() {
   transition: border-color 0.15s, box-shadow 0.15s;
   width: 100%;
   background: #faf8f6;
+  box-sizing: border-box;
 }
 
 .form-group input::placeholder {
@@ -634,5 +621,24 @@ async function handleRegister() {
 
 .switch-link:hover {
   opacity: 0.75;
+}
+
+/* ── 반응형 ── */
+@media (max-width: 768px) {
+  .auth-wrapper {
+    flex-direction: column;
+  }
+
+  .auth-page {
+    padding: 24px 16px;
+  }
+
+  .auth-card {
+    padding: 32px 24px 36px;
+  }
+
+  .side-card {
+    padding: 32px 24px;
+  }
 }
 </style>

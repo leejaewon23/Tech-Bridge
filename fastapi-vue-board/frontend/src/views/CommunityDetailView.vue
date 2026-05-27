@@ -118,9 +118,9 @@
         <div class="form-group" style="margin-top:14px;">
           <label class="modal-label">카테고리</label>
           <select v-model="editForm.category" class="modal-select">
-            <option value="job">직무별 게시판</option>
-            <option value="career">커리어 게시판</option>
-            <option value="project">프로젝트 공유 게시판</option>
+            <option value="job">직무 토크</option>
+            <option value="career">커리어 토크</option>
+            <option value="project">프로젝트 공유</option>
           </select>
         </div>
         <p v-if="editError" class="modal-error">{{ editError }}</p>
@@ -445,7 +445,7 @@ export default {
 
     // 유틸
     categoryLabel(cat) {
-      const map = { job: '직무별 게시판', career: '커리어 게시판', project: '프로젝트 공유 게시판' };
+      const map = { job: '직무 토크', career: '커리어 토크', project: '프로젝트 공유' };
       return map[cat] || cat;
     },
     formatDate(dateString) {

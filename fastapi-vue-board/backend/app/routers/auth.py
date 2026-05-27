@@ -154,7 +154,7 @@ async def find_password(data: FindPasswordRequest, db: AsyncSession = Depends(ge
     # await send_password_reset_email(user.email, plain_token)
     return {
         "message": "비밀번호 재설정 안내를 발송했습니다",
-        "dev_token": plain_token,  # ⚠️ 개발용 — 운영 배포 전 반드시 제거
+        "token": plain_token,  # ⚠️ 개발용 — 운영 배포 전 반드시 제거
     }
 
 

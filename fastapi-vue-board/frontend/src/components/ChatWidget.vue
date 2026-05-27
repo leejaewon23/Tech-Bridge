@@ -132,58 +132,75 @@ const sendMessage = async () => {
   position: absolute;
   bottom: 80px;
   right: 0;
-  width: 350px;
-  height: 500px;
+  width: 360px;
+  height: 540px;
   background: #ffffff;
-  border-radius: 20px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+  border-radius: 24px;
+  box-shadow: 0 12px 48px rgba(100, 70, 40, 0.16);
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  animation: slideUp 0.3s ease;
+  animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  border: 1px solid #f0ede9;
 }
 
 @keyframes slideUp {
-  from { transform: translateY(20px); opacity: 0; }
-  to { transform: translateY(0); opacity: 1; }
+  from { transform: translateY(30px) scale(0.95); opacity: 0; }
+  to { transform: translateY(0) scale(1); opacity: 1; }
 }
 
 .chat-header {
-  padding: 20px;
-  background: #0b1324;
+  padding: 24px 20px;
+  background: linear-gradient(135deg, #5d4037 0%, #4a342c 100%);
   color: white;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
 }
 
 .chat-header h3 {
   margin: 0;
-  font-size: 1.1rem;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
 }
 
 .chat-header p {
-  margin: 5px 0 0;
-  font-size: 0.8rem;
-  opacity: 0.8;
+  margin: 6px 0 0;
+  font-size: 0.85rem;
+  opacity: 0.85;
+  font-weight: 500;
 }
 
 .chat-messages {
   flex: 1;
-  padding: 20px;
+  padding: 24px 20px;
   overflow-y: auto;
   display: flex;
   flex-direction: column;
-  gap: 15px;
-  background: #f8fafc;
+  gap: 16px;
+  background: #fdfaf7;
+  scrollbar-width: thin;
+  scrollbar-color: #e8ddd4 transparent;
+}
+
+.chat-messages::-webkit-scrollbar {
+  width: 6px;
+}
+
+.chat-messages::-webkit-scrollbar-thumb {
+  background-color: #e8ddd4;
+  border-radius: 10px;
 }
 
 .message {
-  max-width: 80%;
+  max-width: 85%;
 }
 
 .message-content {
-  padding: 10px 15px;
-  border-radius: 15px;
-  font-size: 0.9rem;
-  line-height: 1.5;
+  padding: 12px 16px;
+  border-radius: 18px;
+  font-size: 0.92rem;
+  line-height: 1.6;
+  font-weight: 500;
 }
 
 .message.user {
@@ -191,9 +208,10 @@ const sendMessage = async () => {
 }
 
 .message.user .message-content {
-  background: #c6926d;
+  background: #8b6f5a;
   color: white;
-  border-bottom-right-radius: 2px;
+  border-bottom-right-radius: 4px;
+  box-shadow: 0 4px 12px rgba(139, 111, 90, 0.2);
 }
 
 .message.bot {
@@ -201,43 +219,61 @@ const sendMessage = async () => {
 }
 
 .message.bot .message-content {
-  background: white;
-  color: #333;
-  border: 1px solid #e2e8f0;
-  border-bottom-left-radius: 2px;
+  background: #ffffff;
+  color: #3e2723;
+  border: 1.5px solid #ede5dc;
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 4px 12px rgba(100, 70, 40, 0.05);
 }
 
 .typing {
   font-style: italic;
-  color: #94a3b8;
+  color: #a68b6a;
 }
 
 .chat-input-area {
-  padding: 15px;
+  padding: 20px;
   display: flex;
-  gap: 10px;
-  border-top: 1px solid #e2e8f0;
+  gap: 12px;
+  border-top: 1px solid #f0ede9;
+  background: white;
 }
 
 .chat-input-area input {
   flex: 1;
-  padding: 10px;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
+  padding: 12px 16px;
+  border: 1.5px solid #e8ddd4;
+  border-radius: 14px;
   outline: none;
+  font-size: 0.95rem;
+  transition: all 0.2s;
+  background: #faf8f6;
+}
+
+.chat-input-area input:focus {
+  border-color: #a68b6a;
+  background: #fff;
+  box-shadow: 0 0 0 3px rgba(166, 139, 106, 0.1);
 }
 
 .chat-input-area button {
-  padding: 0 15px;
-  background: #0b1324;
+  padding: 0 20px;
+  background: #5d4037;
   color: white;
   border: none;
-  border-radius: 10px;
+  border-radius: 14px;
+  font-weight: 700;
   cursor: pointer;
+  transition: all 0.2s;
+}
+
+.chat-input-area button:hover:not(:disabled) {
+  background: #3e2723;
+  transform: translateY(-1px);
 }
 
 .chat-input-area button:disabled {
-  background: #94a3b8;
+  background: #d6c4b0;
   cursor: not-allowed;
 }
 </style>
