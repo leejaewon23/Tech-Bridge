@@ -127,14 +127,11 @@
         <div>
           <span class="eyebrow">Curated Feed</span>
           <h2>
-            지금 바로 확인해야 할
-            <span class="section-title-accent">세 가지</span>
+            놓치면 안 되는
+            <span class="section-title-accent">커리어 신호</span>
           </h2>
         </div>
         <div class="section-brief">
-          <p>
-            정보량은 줄이고 판단은 빠르게 할 수 있도록 읽을 글, 지원 공고, 마감 공모전을 한 흐름으로 묶었습니다.
-          </p>
           <div class="section-summary">
             <div v-for="summary in feedSummaries" :key="summary.label" class="summary-item">
               <span class="summary-dot" :style="{ background: summary.color }"></span>
@@ -1537,12 +1534,13 @@ onBeforeUnmount(() => {
 .section-brief {
   display: grid;
   gap: 1.25rem;
-  padding-top: 0.65rem;
+  padding-top: 0;
 }
 
 .section-summary {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
   gap: 0.75rem;
 }
 

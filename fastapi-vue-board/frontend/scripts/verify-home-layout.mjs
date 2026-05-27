@@ -57,10 +57,20 @@ const checks = [
       && /\.panel-contests\s*\{[^}]*height\s*:\s*100%/s.test(source),
   },
   {
-    name: 'dashboard heading highlights the three focus areas',
-    pass: /class="section-title-accent"/.test(source)
+    name: 'dashboard heading uses stronger copy without the old description',
+    pass: /놓치면 안 되는/.test(source)
+      && /커리어 신호/.test(source)
+      && /class="section-title-accent"/.test(source)
       && /v-for="summary in feedSummaries"/.test(source)
-      && /\.section-summary\s*\{[^}]*grid-template-columns\s*:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s.test(source),
+      && /\.section-summary\s*\{[^}]*grid-template-columns\s*:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)/s.test(source)
+      && !/정보량은 줄이고 판단은 빠르게/.test(source)
+      && !/지금 바로 확인해야 할/.test(source),
+  },
+  {
+    name: 'dashboard summary aligns horizontally with heading',
+    pass: /\.section-head\s*\{[^}]*align-items\s*:\s*start/s.test(source)
+      && /\.section-brief\s*\{[^}]*padding-top\s*:\s*0/s.test(source)
+      && /\.section-summary\s*\{[^}]*align-items\s*:\s*start/s.test(source),
   },
   {
     name: 'hero removes the main headline and lower metric cards',
