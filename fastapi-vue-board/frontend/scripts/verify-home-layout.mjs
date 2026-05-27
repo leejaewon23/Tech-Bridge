@@ -109,6 +109,17 @@ const checks = [
       && /TechBridge는 흩어진 커리어 정보를/.test(source),
   },
   {
+    name: 'hero background adds subtle bridge signal lines',
+    pass: /class="hero-signal-map"/.test(source)
+      && /class="signal-line signal-line-primary"/.test(source)
+      && /class="signal-line signal-line-secondary"/.test(source)
+      && /class="signal-line signal-line-dotted"/.test(source)
+      && /\.hero-section\s*\{[^}]*position\s*:\s*relative[^}]*overflow\s*:\s*hidden/s.test(source)
+      && /\.hero-signal-map\s*\{[^}]*pointer-events\s*:\s*none/s.test(source)
+      && /\.signal-line-primary\s*\{[^}]*stroke\s*:\s*rgba\(47,\s*111,\s*115,\s*0\.34\)/s.test(source)
+      && /\.signal-line-dotted\s*\{[^}]*stroke-dasharray\s*:\s*1\s+18/s.test(source),
+  },
+  {
     name: 'signal orbit labels rotate clockwise around the center',
     pass: /class="orbit-track"/.test(source)
       && /class="orbit-label"/.test(source)

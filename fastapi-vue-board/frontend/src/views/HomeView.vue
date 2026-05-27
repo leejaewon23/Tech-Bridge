@@ -46,6 +46,11 @@
     </section>
 
     <section class="hero-section">
+      <svg class="hero-signal-map" viewBox="0 0 1440 620" preserveAspectRatio="none" aria-hidden="true">
+        <path class="signal-line signal-line-secondary" d="M40 355 C260 210 420 240 590 330 S960 500 1395 240" />
+        <path class="signal-line signal-line-primary" d="M115 450 C340 320 520 390 705 300 S1010 155 1325 305" />
+        <path class="signal-line signal-line-dotted" d="M205 200 C410 120 615 170 780 245 S1045 395 1235 145" />
+      </svg>
       <div class="hero-grid page-shell">
         <div class="hero-copy reveal" style="--index: 0">
           <span class="eyebrow">Developer Career Radar</span>
@@ -661,10 +666,44 @@ onBeforeUnmount(() => {
 }
 
 .hero-section {
+  position: relative;
+  overflow: hidden;
   padding: 8rem 0 2.5rem;
 }
 
+.hero-signal-map {
+  position: absolute;
+  inset: 4.8rem 0 0;
+  width: 100%;
+  height: min(38rem, 72vh);
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0.62;
+}
+
+.signal-line {
+  fill: none;
+  stroke-linecap: round;
+  stroke-width: 1.2;
+}
+
+.signal-line-primary {
+  stroke: rgba(47, 111, 115, 0.34);
+}
+
+.signal-line-secondary {
+  stroke: rgba(126, 90, 65, 0.2);
+}
+
+.signal-line-dotted {
+  stroke: rgba(47, 111, 115, 0.24);
+  stroke-dasharray: 1 18;
+  stroke-width: 3;
+}
+
 .hero-grid {
+  position: relative;
+  z-index: 1;
   display: grid;
   grid-template-columns: minmax(0, 1.28fr) minmax(280px, 0.72fr);
   gap: clamp(1rem, 3vw, 2rem);
@@ -1774,6 +1813,12 @@ onBeforeUnmount(() => {
 @media (max-width: 768px) {
   .hero-section {
     padding-top: 7rem;
+  }
+
+  .hero-signal-map {
+    top: 5.6rem;
+    height: 30rem;
+    opacity: 0.36;
   }
 
   .dashboard-section {
