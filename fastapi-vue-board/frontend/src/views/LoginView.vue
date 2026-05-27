@@ -12,7 +12,7 @@
             <span class="brand-icon">MiQ</span>
           </RouterLink>
           <div class="brand-info">
-            <span class="brand-name">Career Board</span>
+            <span class="brand-name">TechBridge</span>
             <span class="brand-sub">개발자 메인 허브</span>
           </div>
         </div>
