@@ -252,9 +252,6 @@
                     <strong class="company-name">{{ job.company }}</strong>
                     <span class="job-title-text">{{ job.title }}</span>
                   </div>
-                  <span class="dday-badge" :class="{ urgent: job.dday !== '마감' && job.dday <= 3 }">
-                    D-{{ job.dday }}
-                  </span>
                 </div>
                 <div class="job-meta-row">
                   <span v-if="job.location" class="meta-tag">📍 {{ job.location }}</span>
@@ -319,24 +316,14 @@
             </div>
 
             <div class="brief-list">
+              <p class="routine-note">
+                탐색 루틴을 따라가면 오늘 확인할 공고, 읽을 글, 저장할 정보를 순서대로 파악할 수 있습니다.
+              </p>
               <div v-for="brief in quickBriefs" :key="brief.title" class="brief-item">
                 <span>{{ brief.step }}</span>
                 <strong>{{ brief.title }}</strong>
                 <p>{{ brief.description }}</p>
               </div>
-            </div>
-
-            <div class="brief-cta">
-              <p>급하게 지원 준비 중이라면 최신 글과 마감 임박 공고부터 확인해보세요.</p>
-              <RouterLink to="/register" class="primary-cta full-width">
-                개인 보드 만들기
-                <span class="btn-icon">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                    <path d="M5 12h14" />
-                    <path d="m13 5 7 7-7 7" />
-                  </svg>
-                </span>
-              </RouterLink>
             </div>
           </div>
         </aside>
@@ -403,8 +390,8 @@ const quickBriefs = [
   },
   {
     step: '03',
-    title: '개인 보드로 저장',
-    description: '관심 공고와 글을 따로 모아두고 준비 상태에 맞춰 반복해서 확인할 수 있습니다.',
+    title: '관심 항목 정리',
+    description: '지원할 공고와 다시 읽을 글을 구분해 다음 행동을 빠르게 결정합니다.',
   },
 ]
 
@@ -1195,6 +1182,26 @@ onBeforeUnmount(() => {
   margin-top: 1.15rem;
 }
 
+.routine-note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  padding: 1rem;
+  border-radius: 1.2rem;
+  background: rgba(49, 40, 33, 0.06);
+  color: var(--color-muted);
+  font-size: 0.92rem;
+  line-height: 1.7;
+  text-align: center;
+  word-break: keep-all;
+}
+
+.brief-item,
+.routine-note {
+  min-height: 100%;
+}
+
 /* ── 공통 카드 리스트 */
 .card-list {
   display: flex;
@@ -1645,7 +1652,7 @@ onBeforeUnmount(() => {
 .brief-core {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(280px, 0.42fr);
-  gap: 1rem;
+  gap: 0.75rem;
   align-items: stretch;
 }
 
@@ -1654,7 +1661,9 @@ onBeforeUnmount(() => {
 }
 
 .brief-list {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(220px, 0.9fr) repeat(3, minmax(0, 1fr));
+  gap: 0.75rem;
   margin-top: 0;
 }
 
@@ -1679,27 +1688,6 @@ onBeforeUnmount(() => {
 .brief-item p {
   margin-top: 0.45rem;
   font-size: 0.92rem;
-}
-
-.brief-cta {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  margin-top: 0;
-  padding: 1.2rem;
-  border-radius: 1.5rem;
-  background: linear-gradient(135deg, rgba(52, 43, 35, 0.96), rgba(106, 77, 58, 0.88));
-  color: #fef8f2;
-}
-
-.brief-cta p {
-  color: rgba(255, 248, 241, 0.78);
-  line-height: 1.7;
-}
-
-.full-width {
-  width: 100%;
-  margin-top: 1rem;
 }
 
 .reveal {

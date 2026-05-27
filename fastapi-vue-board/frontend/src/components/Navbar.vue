@@ -3,7 +3,7 @@
     <div class="navbar-shell">
       <div class="navbar-left">
         <RouterLink to="/" class="logo">
-          <span class="logo-mark">MiQ</span>
+          <span class="logo-mark">TB</span>
           <span class="logo-copy">
             <strong>TechBridge</strong>
             <small>개발자 메인 허브</small>

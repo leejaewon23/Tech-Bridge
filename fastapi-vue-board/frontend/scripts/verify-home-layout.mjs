@@ -147,6 +147,11 @@ const checks = [
       && !/<strong>Career Board<\/strong>/.test(navbarSource),
   },
   {
+    name: 'navbar logo mark uses TB initials',
+    pass: /<span class="logo-mark">TB<\/span>/.test(navbarSource)
+      && !/<span class="logo-mark">MiQ<\/span>/.test(navbarSource),
+  },
+  {
     name: 'auth page brand names are renamed to TechBridge',
     pass: /<span class="brand-name">TechBridge<\/span>/.test(loginSource)
       && /<span class="brand-name">TechBridge<\/span>/.test(registerSource)
@@ -177,6 +182,30 @@ const checks = [
       && !/추천 검색어/.test(navbarSource)
       && !/quick-searches/.test(navbarSource)
       && !/quick-chip/.test(navbarSource),
+  },
+  {
+    name: 'recommended jobs remove deadline badge',
+    pass: !/D-\{\{\s*job\.dday\s*\}\}/.test(source)
+      && !/job\.dday !== '마감'/.test(source)
+      && /D-\{\{\s*contest\.dday\s*\}\}/.test(source),
+  },
+  {
+    name: 'quick brief card focuses on exploration routine only',
+    pass: /class="routine-note"/.test(source)
+      && /탐색 루틴을 따라가면/.test(source)
+      && !/class="brief-cta"/.test(source)
+      && !/개인 보드 만들기/.test(source)
+      && !/class="primary-cta full-width"/.test(source),
+  },
+  {
+    name: 'quick brief routine fills the full card width without empty column',
+    pass: /\.brief-list\s*\{[^}]*grid-column\s*:\s*1\s*\/\s*-1[^}]*grid-template-columns\s*:\s*minmax\(220px,\s*0\.9fr\)\s+repeat\(3,\s*minmax\(0,\s*1fr\)\)/s.test(source)
+      && /\.brief-core\s*\{[^}]*gap\s*:\s*0\.75rem/s.test(source)
+      && /\.brief-item,\s*\.routine-note\s*\{[^}]*min-height\s*:\s*100%/s.test(source),
+  },
+  {
+    name: 'quick brief intro sentence is centered',
+    pass: /\.routine-note\s*\{[^}]*display\s*:\s*flex[^}]*align-items\s*:\s*center[^}]*justify-content\s*:\s*center[^}]*text-align\s*:\s*center/s.test(source),
   },
 ]
 
