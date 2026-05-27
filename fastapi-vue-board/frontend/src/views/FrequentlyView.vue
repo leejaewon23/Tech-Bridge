@@ -202,9 +202,9 @@ export default {
     display: flex;
     align-items: flex-start;
     gap: 16px;
-    padding: 0 28px 22px 28px;
+    padding: 24px 28px;
+    background-color: #fdfbf9;
     border-top: 1px solid #f0ede9;
-    padding-top: 18px;
 }
 
 .faq-a-mark {
@@ -212,19 +212,20 @@ export default {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: #f0ede9;
+    background: #e8e1da;
     color: #5d4037;
     font-size: 14px;
     font-weight: 800;
     display: flex;
     align-items: center;
     justify-content: center;
+    margin-top: 15px;
 }
 
 .faq-a-text {
     flex: 1;
     font-size: 15px;
-    color: #555;
+    color: #4a3f35;
     line-height: 1.7;
     word-break: keep-all;
     white-space: pre-wrap;

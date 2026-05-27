@@ -10,9 +10,9 @@
     <div class="footer-inner">
       <div class="footer-content">
         <div class="footer-brand">
-          <h2 class="footer-logo">MJC</h2>
+          <h2 class="footer-logo">Tech Bridge</h2>
           <p class="brand-desc">
-            IT 개발자를 위한<br />
+            IT 개발자를 위한<br/>
             통합 커리어 플랫폼
           </p>
         </div>
@@ -48,7 +48,7 @@
       </div>
 
       <div class="footer-bottom">
-        <p>© 2026 MJC. All rights reserved.</p>
+        <p>© 2026 TechBridge. All rights reserved.</p>
       </div>
     </div>
   </footer>
@@ -153,6 +153,13 @@ import ChatWidget from './components/ChatWidget.vue'
   font-size: 1rem;
   font-weight: 700;
   margin-bottom: 28px;
+  color: #ffffff;
+}
+
+.link-column ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
 
 .link-column ul li {

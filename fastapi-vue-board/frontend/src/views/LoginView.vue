@@ -20,7 +20,6 @@
         <span class="side-badge">ABOUT</span>
 
         <p class="side-headline">IT 취준생을 위한<br>올인원 커리어 플랫폼</p>
-        <p class="side-desc">채용 공고부터 공모전, 커뮤니티까지 — <br>개발자 취업 준비에 필요한 모든 것을 한 곳에서 확인하세요.</p>
 
         <div class="side-divider"></div>
 
@@ -61,7 +60,6 @@
       <div class="auth-card">
         <span class="login-badge">LOGIN</span>
         <h1 class="auth-title">로그인</h1>
-        <p class="auth-desc">이전 탐색 기록과 개인 보드를 그대로 이어서 확인해보세요.</p>
 
         <form @submit.prevent="handleLogin" class="auth-form">
           <div class="form-group">
@@ -287,7 +285,7 @@ async function handleFindId() {
   }
 }
 
-const resetForm = reactive({ email: '', newPassword: '', confirmPassword: '' })
+const resetForm = reactive({ email: '', newPassword: '', confirmPassword: '' , token: ''})
 const findPwError = ref('')
 const findPwLoading = ref(false)
 const resetError = ref('')
@@ -299,7 +297,8 @@ async function handleFindPassword() {
   findPwLoading.value = true
   findPwError.value = ''
   try {
-    await api.post('/auth/find-password', { email: resetForm.email })
+    const { data } = await api.post('/auth/find-password', { email: resetForm.email })
+    resetForm.token = data.token  // ← 여기서 token 저장
     modal.value = 'resetPassword'
   } catch (err) {
     findPwError.value = err.response?.data?.detail || '해당 이메일을 찾을 수 없습니다'
@@ -321,6 +320,7 @@ async function handleResetPassword() {
     await api.patch('/auth/reset-password', {
       email: resetForm.email,
       new_password: resetForm.newPassword,
+      token: resetForm.token,
     })
     doneMessage.value = '비밀번호가 성공적으로 변경되었습니다'
     modal.value = 'done'
@@ -436,12 +436,6 @@ async function handleResetPassword() {
   letter-spacing: -0.3px;
 }
 
-.side-desc {
-  font-size: 13.5px;
-  color: #7a6a5a;
-  line-height: 1.7;
-  margin: 0;
-}
 
 .side-divider {
   height: 1px;
@@ -538,15 +532,8 @@ async function handleResetPassword() {
   font-size: 30px;
   font-weight: 800;
   color: #1a1209;
-  margin: 0 0 8px;
+  margin: 0 0 15px;
   letter-spacing: -0.5px;
-}
-
-.auth-desc {
-  font-size: 14px;
-  color: #7a6a5a;
-  margin: 0 0 28px;
-  line-height: 1.5;
 }
 
 .auth-form { display: flex; flex-direction: column; gap: 20px; }
