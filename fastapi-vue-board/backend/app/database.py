@@ -44,3 +44,14 @@ async def init_db():
         for column, column_type in missing_chat_message_column_types.items():
             if column not in chat_message_columns:
                 await conn.execute(text(f"ALTER TABLE chat_messages ADD COLUMN {column} {column_type}"))
+
+        user_columns = await conn.run_sync(
+            lambda sync_conn: {column["name"] for column in inspect(sync_conn).get_columns("users")}
+        )
+        missing_user_column_types = {
+            "email_verified": "BOOLEAN NOT NULL DEFAULT TRUE",
+            "email_verified_at": "TIMESTAMP",
+        }
+        for column, column_type in missing_user_column_types.items():
+            if column not in user_columns:
+                await conn.execute(text(f"ALTER TABLE users ADD COLUMN {column} {column_type}"))

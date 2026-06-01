@@ -26,6 +26,11 @@ export const useAuthStore = defineStore('auth', () => {
     return data
   }
 
+  async function resendVerification(email) {
+    const { data } = await api.post('/auth/resend-verification', { email })
+    return data
+  }
+
   // 관리자 회원가입 (admin_secret 필요)
   async function adminRegister(email, username, password, adminSecret) {
     const { data } = await api.post(
@@ -61,7 +66,7 @@ export const useAuthStore = defineStore('auth', () => {
   return {
     user, token,
     isLoggedIn, isAdmin,
-    register, adminRegister, promoteToAdmin,
+    register, resendVerification, adminRegister, promoteToAdmin,
     login, logout, fetchMe
   }
 })

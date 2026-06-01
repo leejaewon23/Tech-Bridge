@@ -49,3 +49,13 @@ def generate_reset_token() -> str:
 def hash_reset_token(token: str) -> str:
     """토큰을 SHA-256으로 해싱 (DB 저장용)"""
     return hashlib.sha256(token.encode()).hexdigest()
+
+
+def generate_verification_token() -> str:
+    """이메일 인증용 암호학적 토큰 생성."""
+    return secrets.token_urlsafe(32)
+
+
+def hash_verification_token(token: str) -> str:
+    """이메일 인증 토큰을 DB 저장용 SHA-256 해시로 변환."""
+    return hashlib.sha256(token.encode()).hexdigest()

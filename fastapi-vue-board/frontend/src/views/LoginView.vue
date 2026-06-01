@@ -60,6 +60,7 @@
       <div class="auth-card">
         <span class="login-badge">LOGIN</span>
         <h1 class="auth-title">로그인</h1>
+        <p v-if="verifiedMessage" class="success-msg">{{ verifiedMessage }}</p>
 
         <form @submit.prevent="handleLogin" class="auth-form">
           <div class="form-group">
@@ -112,7 +113,7 @@
         <div class="bottom-links">
           <button class="find-btn" @click="openModal('findId')">아이디 찾기</button>
           <span class="dot">·</span>
-          <button class="find-btn" @click="openModal('findPassword')">비밀번호 재설정</button>
+          <button class="find-btn" @click="openModal('resetWithCurrentPassword')">비밀번호 재설정</button>
           <span class="dot">·</span>
           <RouterLink to="/admin/register" class="find-btn">관리자 회원가입</RouterLink>
         </div>
@@ -149,50 +150,47 @@
 
           <template v-else-if="modal === 'findPassword'">
             <div class="modal-header">
-              <h2>비밀번호 재설정</h2>
+              <h2>비밀번호 찾기</h2>
               <button class="modal-close" @click="closeModal">✕</button>
             </div>
-            <p class="modal-desc">가입한 이메일을 입력하면 비밀번호를 재설정할 수 있어요.</p>
+            <p class="modal-desc">비밀번호를 잊으셨나요? 가입한 이메일로 본인 확인 링크를 보내드립니다.</p>
             <div class="form-group">
               <label>이메일</label>
               <input v-model="resetForm.email" type="email" placeholder="example@email.com" @keyup.enter="handleFindPassword" />
             </div>
+            <p v-if="findPwMessage" class="success-msg">{{ findPwMessage }}</p>
             <p v-if="findPwError" class="error-msg">{{ findPwError }}</p>
             <button class="btn-submit" :disabled="findPwLoading" @click="handleFindPassword">
               <span v-if="findPwLoading" class="spinner"></span>
-              <span v-else>확인</span>
+              <span v-else>확인 메일 받기</span>
             </button>
           </template>
 
-          <template v-else-if="modal === 'resetPassword'">
+          <template v-else-if="modal === 'resetWithCurrentPassword'">
             <div class="modal-header">
-              <h2>새 비밀번호 설정</h2>
+              <h2>비밀번호 재설정</h2>
               <button class="modal-close" @click="closeModal">✕</button>
             </div>
-            <p class="modal-desc">
-              <strong>{{ resetForm.email }}</strong> 계정의 새 비밀번호를 입력하세요.
-            </p>
+            <p class="modal-desc">현재 비밀번호를 알고 있다면 이메일과 현재 비밀번호 확인 후 새 비밀번호로 변경할 수 있습니다.</p>
+            <div class="form-group">
+              <label>이메일</label>
+              <input v-model="currentResetForm.email" type="email" placeholder="example@email.com" autocomplete="email" />
+            </div>
+            <div class="form-group">
+              <label>현재 비밀번호</label>
+              <input v-model="currentResetForm.currentPassword" type="password" placeholder="현재 비밀번호를 입력하세요" autocomplete="current-password" />
+            </div>
             <div class="form-group">
               <label>새 비밀번호</label>
-              <div class="input-wrapper">
-                <input v-model="resetForm.newPassword" :type="showNewPw ? 'text' : 'password'" placeholder="8자 이상 입력하세요" />
-                <button type="button" class="toggle-pw" @click="showNewPw = !showNewPw">
-                  <svg v-if="!showNewPw" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z" /><circle cx="12" cy="12" r="3" />
-                  </svg>
-                  <svg v-else width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                    <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24" /><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68" /><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61" /><line x1="2" x2="22" y1="2" y2="22" />
-                  </svg>
-                </button>
-              </div>
+              <input v-model="currentResetForm.newPassword" type="password" placeholder="8자 이상 입력하세요" autocomplete="new-password" />
             </div>
             <div class="form-group">
               <label>새 비밀번호 확인</label>
-              <input v-model="resetForm.confirmPassword" type="password" placeholder="비밀번호를 다시 입력하세요" @keyup.enter="handleResetPassword" />
+              <input v-model="currentResetForm.confirmPassword" type="password" placeholder="비밀번호를 다시 입력하세요" autocomplete="new-password" @keyup.enter="handleResetWithCurrentPassword" />
             </div>
-            <p v-if="resetError" class="error-msg">{{ resetError }}</p>
-            <button class="btn-submit" :disabled="resetLoading" @click="handleResetPassword">
-              <span v-if="resetLoading" class="spinner"></span>
+            <p v-if="currentResetError" class="error-msg">{{ currentResetError }}</p>
+            <button class="btn-submit" :disabled="currentResetLoading" @click="handleResetWithCurrentPassword">
+              <span v-if="currentResetLoading" class="spinner"></span>
               <span v-else>비밀번호 변경</span>
             </button>
           </template>
@@ -211,13 +209,17 @@
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
-import { useRouter, RouterLink } from 'vue-router'
+import { computed, ref, reactive } from 'vue'
+import { useRoute, useRouter, RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import api from '@/api/axios'
 
 const router = useRouter()
+const route = useRoute()
 const authStore = useAuthStore()
+const verifiedMessage = computed(() => (
+  route.query.verified === '1' ? '이메일 인증이 완료되었습니다. 로그인해주세요.' : ''
+))
 
 const form = reactive({ email: '', password: '' })
 const errors = reactive({ email: '', password: '' })
@@ -257,10 +259,13 @@ function openModal(type) {
   findIdResult.value = ''
   findIdError.value = ''
   resetForm.email = ''
-  resetForm.newPassword = ''
-  resetForm.confirmPassword = ''
   findPwError.value = ''
-  resetError.value = ''
+  findPwMessage.value = ''
+  currentResetForm.email = form.email
+  currentResetForm.currentPassword = ''
+  currentResetForm.newPassword = ''
+  currentResetForm.confirmPassword = ''
+  currentResetError.value = ''
 }
 
 function closeModal() { modal.value = null }
@@ -285,49 +290,66 @@ async function handleFindId() {
   }
 }
 
-const resetForm = reactive({ email: '', newPassword: '', confirmPassword: '' , token: ''})
+const resetForm = reactive({ email: '' })
+const findPwMessage = ref('')
 const findPwError = ref('')
 const findPwLoading = ref(false)
-const resetError = ref('')
-const resetLoading = ref(false)
-const showNewPw = ref(false)
+const currentResetForm = reactive({
+  email: '',
+  currentPassword: '',
+  newPassword: '',
+  confirmPassword: '',
+})
+const currentResetError = ref('')
+const currentResetLoading = ref(false)
 
 async function handleFindPassword() {
   if (!resetForm.email) { findPwError.value = '이메일을 입력해주세요'; return }
   findPwLoading.value = true
   findPwError.value = ''
+  findPwMessage.value = ''
   try {
     const { data } = await api.post('/auth/find-password', { email: resetForm.email })
-    resetForm.token = data.token  // ← 여기서 token 저장
-    modal.value = 'resetPassword'
+    findPwMessage.value = data.message || '가입한 이메일이라면 비밀번호 찾기 안내를 발송했습니다'
   } catch (err) {
-    findPwError.value = err.response?.data?.detail || '해당 이메일을 찾을 수 없습니다'
+    findPwError.value = err.response?.data?.detail || '비밀번호 찾기 메일 발송에 실패했습니다'
   } finally {
     findPwLoading.value = false
   }
 }
 
-async function handleResetPassword() {
-  resetError.value = ''
-  if (!resetForm.newPassword || resetForm.newPassword.length < 8) {
-    resetError.value = '비밀번호는 8자 이상이어야 합니다'; return
+async function handleResetWithCurrentPassword() {
+  currentResetError.value = ''
+  if (!currentResetForm.email) {
+    currentResetError.value = '이메일을 입력해주세요'
+    return
   }
-  if (resetForm.newPassword !== resetForm.confirmPassword) {
-    resetError.value = '비밀번호가 일치하지 않습니다'; return
+  if (!currentResetForm.currentPassword) {
+    currentResetError.value = '현재 비밀번호를 입력해주세요'
+    return
   }
-  resetLoading.value = true
+  if (!currentResetForm.newPassword || currentResetForm.newPassword.length < 8) {
+    currentResetError.value = '새 비밀번호는 8자 이상이어야 합니다'
+    return
+  }
+  if (currentResetForm.newPassword !== currentResetForm.confirmPassword) {
+    currentResetError.value = '새 비밀번호가 일치하지 않습니다'
+    return
+  }
+
+  currentResetLoading.value = true
   try {
-    await api.patch('/auth/reset-password', {
-      email: resetForm.email,
-      new_password: resetForm.newPassword,
-      token: resetForm.token,
+    await api.patch('/auth/reset-password/current', {
+      email: currentResetForm.email,
+      current_password: currentResetForm.currentPassword,
+      new_password: currentResetForm.newPassword,
     })
     doneMessage.value = '비밀번호가 성공적으로 변경되었습니다'
     modal.value = 'done'
   } catch (err) {
-    resetError.value = err.response?.data?.detail || '비밀번호 변경에 실패했습니다'
+    currentResetError.value = err.response?.data?.detail || '비밀번호 변경에 실패했습니다'
   } finally {
-    resetLoading.value = false
+    currentResetLoading.value = false
   }
 }
 </script>
@@ -614,6 +636,17 @@ async function handleResetPassword() {
   border-radius: 8px;
   padding: 10px 14px;
   text-align: center;
+}
+
+.success-msg {
+  font-size: 13px;
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  text-align: center;
+  margin: 0 0 16px;
 }
 
 .btn-submit {

@@ -68,7 +68,23 @@
         <span class="page-badge">CREATE ACCOUNT</span>
         <h1 class="auth-title">회원가입</h1>
 
-        <form @submit.prevent="handleRegister" class="auth-form">
+        <div v-if="verificationSent" class="verification-panel">
+          <div class="verification-icon">✓</div>
+          <h2>인증 메일을 보냈습니다</h2>
+          <p>
+            <strong>{{ registeredEmail }}</strong> 주소로 보낸 링크를 열면 가입이 완료됩니다.
+            인증 전에는 로그인할 수 없습니다.
+          </p>
+          <p v-if="resendMessage" class="success-msg">{{ resendMessage }}</p>
+          <p v-if="resendError" class="server-error">{{ resendError }}</p>
+          <button type="button" class="btn-submit" :disabled="resendLoading" @click="handleResendVerification">
+            <span v-if="resendLoading" class="spinner"></span>
+            <span v-else>인증 메일 다시 보내기</span>
+          </button>
+          <RouterLink to="/login" class="secondary-link">로그인 화면으로 이동</RouterLink>
+        </div>
+
+        <form v-else @submit.prevent="handleRegister" class="auth-form">
           <div class="form-group">
             <label for="email">이메일</label>
             <input id="email" v-model="form.email" type="email" placeholder="example@email.com"
@@ -134,7 +150,7 @@
 
           <button type="submit" class="btn-submit" :disabled="loading">
             <span v-if="loading" class="spinner"></span>
-            <span v-else>회원가입하고 시작하기 →</span>
+            <span v-else>회원가입하고 이메일 인증하기 →</span>
           </button>
         </form>
 
@@ -150,10 +166,9 @@
 
 <script setup>
 import { ref, reactive } from 'vue'
-import { useRouter, RouterLink } from 'vue-router'
+import { RouterLink } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 
-const router = useRouter()
 const authStore = useAuthStore()
 
 const form = reactive({
@@ -174,6 +189,11 @@ const showPassword = ref(false)
 const showPasswordConfirm = ref(false)
 const loading = ref(false)
 const serverError = ref('')
+const verificationSent = ref(false)
+const registeredEmail = ref('')
+const resendLoading = ref(false)
+const resendMessage = ref('')
+const resendError = ref('')
 
 function validate() {
   let valid = true
@@ -223,12 +243,26 @@ async function handleRegister() {
   serverError.value = ''
   try {
     await authStore.register(form.email, form.username, form.password)
-    await authStore.login(form.email, form.password)
-    router.push('/')
+    registeredEmail.value = form.email
+    verificationSent.value = true
   } catch (err) {
     serverError.value = err.response?.data?.detail || '회원가입에 실패했습니다. 다시 시도해주세요.'
   } finally {
     loading.value = false
+  }
+}
+
+async function handleResendVerification() {
+  resendLoading.value = true
+  resendMessage.value = ''
+  resendError.value = ''
+  try {
+    const { message } = await authStore.resendVerification(registeredEmail.value)
+    resendMessage.value = message || '인증 메일을 다시 발송했습니다'
+  } catch (err) {
+    resendError.value = err.response?.data?.detail || '인증 메일 재발송에 실패했습니다'
+  } finally {
+    resendLoading.value = false
   }
 }
 </script>
@@ -558,6 +592,59 @@ async function handleRegister() {
   border-radius: 8px;
   padding: 10px 14px;
   text-align: center;
+}
+
+.success-msg {
+  font-size: 13px;
+  color: #166534;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 8px;
+  padding: 10px 14px;
+  text-align: center;
+}
+
+.verification-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.verification-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  color: #166534;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 800;
+  font-size: 22px;
+}
+
+.verification-panel h2 {
+  color: #1a1209;
+  font-size: 23px;
+  line-height: 1.35;
+  margin: 0;
+}
+
+.verification-panel p {
+  color: #6b4f38;
+  font-size: 14px;
+  line-height: 1.7;
+  margin: 0;
+}
+
+.secondary-link {
+  color: #a0785a;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* ── 버튼 ── */

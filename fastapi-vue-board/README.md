@@ -275,9 +275,11 @@ v-if="comment.user_id === currentUserId"
 ### 인증
 
 ```
-POST   /auth/register          회원가입
+POST   /auth/signup            회원가입
+POST   /auth/resend-verification 이메일 인증 메일 재발송
+GET    /auth/verify-email      이메일 인증
 POST   /auth/login             로그인 (JWT 발급)
-POST   /auth/admin/register    관리자 가입
+POST   /auth/signup/admin      관리자 가입
 GET    /auth/me                내 정보 조회
 ```
 
