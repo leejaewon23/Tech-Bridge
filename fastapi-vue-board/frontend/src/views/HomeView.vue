@@ -26,7 +26,7 @@
 
             <div v-if="group.items.length" class="card-list">
               <button
-                v-for="item in group.items"
+                v-for="item in group.items.slice(0, 5)"
                 :key="`${group.key}-${item.id || item.external_url || item.resultTitle}`"
                 type="button"
                 class="item-card search-result-card"
@@ -37,6 +37,17 @@
                 <small>{{ item.resultSubtitle }}</small>
                 <p v-if="item.resultDescription">{{ item.resultDescription }}</p>
               </button>
+              
+              <RouterLink 
+                v-if="group.items.length > 5" 
+                :to="{ path: group.link, query: { search: searchTerm } }" 
+                class="more-results-link"
+              >
+                {{ group.label }} 검색 결과 더보기
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M5 12h14M12 5l7 7-7 7"/>
+                </svg>
+              </RouterLink>
             </div>
 
             <div v-else class="empty-state">해당 영역의 결과가 없습니다.</div>
@@ -369,10 +380,10 @@ const searchTerm = computed(() => {
 const hasSearchQuery = computed(() => searchTerm.value.trim().length > 0)
 
 const searchResultGroups = computed(() => [
-  { key: 'posts', label: '게시글', items: searchResults.value.posts },
-  { key: 'jobs', label: '채용 공고', items: searchResults.value.jobs },
-  { key: 'contests', label: '공모전', items: searchResults.value.contests },
-  { key: 'communities', label: '커뮤니티', items: searchResults.value.communities },
+  { key: 'posts', label: '게시글', items: searchResults.value.posts, link: '/posts' },
+  { key: 'jobs', label: '채용 공고', items: searchResults.value.jobs, link: '/jobs' },
+  { key: 'contests', label: '공모전', items: searchResults.value.contests, link: '/contests' },
+  { key: 'communities', label: '커뮤니티', items: searchResults.value.communities, link: '/community' },
 ])
 
 const totalSearchResults = computed(() =>
@@ -442,8 +453,8 @@ const fetchHomeSearchResults = async (rawQuery) => {
 
   const [postResult, jobResult, contestResult, communityResult] = await Promise.allSettled([
     api.get('/posts/', { params: { limit: 6, search: query } }),
-    api.get('/jobs/', { params: { limit: 6, search: query, include_external: false } }),
-    api.get('/contests/', { params: { limit: 6, search: query, include_external: false } }),
+    api.get('/jobs/', { params: { limit: 6, search: query } }),
+    api.get('/contests/', { params: { limit: 6, search: query } }),
     api.get('/community/'),
   ])
 
@@ -1866,5 +1877,34 @@ onBeforeUnmount(() => {
     flex-direction: column;
     align-items: flex-start;
   }
+}
+.more-results-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  padding: 14px;
+  margin-top: 8px;
+  background: #f8f6f3;
+  border-radius: 12px;
+  color: #5d4037;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  transition: all 0.2s ease;
+}
+
+.more-results-link:hover {
+  background: #5d4037;
+  color: white;
+}
+
+.more-results-link svg {
+  transition: transform 0.2s ease;
+}
+
+.more-results-link:hover svg {
+  transform: translateX(4px);
 }
 </style>

@@ -131,10 +131,12 @@ export default {
         // 카테고리 조건: '전체'거나 데이터의 category와 일치해야 함
         const matchCategory = (category === '전체') || (job.category === category);
 
-        // 검색어 조건: 제목이나 회사명에 포함되어야 함
+        // 검색어 조건: 제목, 회사명, 설명, 직무카테고리에 포함되어야 함
         const matchQuery = !query ||
           (job.title && job.title.toLowerCase().includes(query)) ||
-          (job.company && job.company.toLowerCase().includes(query));
+          (job.company && job.company.toLowerCase().includes(query)) ||
+          (job.description && job.description.toLowerCase().includes(query)) ||
+          (job.job_category && job.job_category.toLowerCase().includes(query));
 
         // 두 조건을 모두 만족해야 화면에 표시됨
         return matchCategory && matchQuery;

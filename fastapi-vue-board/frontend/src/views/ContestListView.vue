@@ -138,6 +138,8 @@ export default {
         list = list.filter(c =>
           (c.title && c.title.toLowerCase().includes(q)) ||
           (c.organizer && c.organizer.toLowerCase().includes(q)) ||
+          (c.description && c.description.toLowerCase().includes(q)) ||
+          (c.category && c.category.toLowerCase().includes(q)) ||
           (c.tags && c.tags.some(tag => tag.toLowerCase().includes(q)))
         );
       }

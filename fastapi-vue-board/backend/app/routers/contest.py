@@ -1,7 +1,7 @@
 # filename: backend/app/routers/contest.py
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from typing import List, Optional
 
 from app.database import get_db
@@ -25,7 +25,7 @@ async def get_contests(
     limit: int = 10,
     include_external: bool = True,
     external_limit: int = 30,
-    search: Optional[str] = Query(None),
+    search: Optional[str] = Query(None, description="제목/주최측/키워드 검색"),
     category: Optional[str] = Query(None),
     target: Optional[str] = Query(None),
     db: AsyncSession = Depends(get_db)
@@ -34,7 +34,12 @@ async def get_contests(
 
     if search:
         query = query.where(
-            Contest.title.ilike(f"%{search}%") | Contest.organizer.ilike(f"%{search}%")
+            or_(
+                Contest.title.ilike(f"%{search}%"),
+                Contest.organizer.ilike(f"%{search}%"),
+                Contest.description.ilike(f"%{search}%"),
+                Contest.category.ilike(f"%{search}%")
+            )
         )
     if category:
         query = query.where(Contest.category == category)
@@ -53,7 +58,7 @@ async def get_contests(
         lowered = search.lower()
         external_contests = [
             contest for contest in external_contests
-            if lowered in contest["title"].lower() or lowered in contest["organizer"].lower()
+            if any(lowered in str(contest.get(field) or "").lower() for field in ["title", "organizer", "description", "category"])
         ]
     if category:
         external_contests = [

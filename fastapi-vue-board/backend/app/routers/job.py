@@ -1,7 +1,7 @@
 # filename: backend/app/routers/job.py
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, or_
 from typing import List, Optional
 
 from app.database import get_db
@@ -26,7 +26,7 @@ async def get_jobs(
     limit: int = 10,
     include_external: bool = True,
     external_limit: int = 30,
-    search: Optional[str] = Query(None, description="제목/회사명 검색"),
+    search: Optional[str] = Query(None, description="제목/회사명/키워드 검색"),
     job_category: Optional[str] = Query(None, description="직무 카테고리 필터"),
     region: Optional[str] = Query(None, description="지역 필터"),
     experience: Optional[str] = Query(None, description="경력 필터"),
@@ -36,7 +36,12 @@ async def get_jobs(
 
     if search:
         query = query.where(
-            Job.title.ilike(f"%{search}%") | Job.company.ilike(f"%{search}%")
+            or_(
+                Job.title.ilike(f"%{search}%"),
+                Job.company.ilike(f"%{search}%"),
+                Job.description.ilike(f"%{search}%"),
+                Job.job_category.ilike(f"%{search}%")
+            )
         )
     if job_category:
         query = query.where(Job.job_category == job_category)
@@ -57,7 +62,7 @@ async def get_jobs(
         lowered = search.lower()
         external_jobs = [
             job for job in external_jobs
-            if lowered in job["title"].lower() or lowered in job["company"].lower()
+            if any(lowered in str(job.get(field) or "").lower() for field in ["title", "company", "description", "job_category"])
         ]
     if job_category:
         external_jobs = [
